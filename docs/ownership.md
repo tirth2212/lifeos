@@ -23,5 +23,7 @@ user IDs, owner keys, migration and administrator endpoints that decision listed
 
 * Isolation is enforced by `WHERE user_id = ...` in PHP. There is no database-level backstop, so every new query
   must scope by user and a missed filter is a leak.
-* Every account is an administrator and can reset other accounts' passwords. Invite only people you trust.
+* Accounts created in Settings are administrators and can reset other accounts' passwords. A partner who joins
+  through a household invite is a plain member, but the person who runs the install can still reset their
+  password. Invite only people you trust.
 * Mail credentials and AI keys are stored per account and must never be shared between accounts.

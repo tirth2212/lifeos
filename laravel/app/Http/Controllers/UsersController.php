@@ -22,7 +22,7 @@ final class UsersController extends BrowserEndpoint
             }
             $method = $request->method();
             if ($method === 'GET') {
-                return $this->reply(['users' => array_map($this->publicUser(...), $db->query('SELECT id, username, role, active, created_at FROM app_users ORDER BY id')->fetchAll()), 'current_user_id' => life_os_user_id(), 'csrf' => $request->session()->token()]);
+                return $this->reply(['users' => array_map($this->publicUser(...), $db->query("SELECT id, username, role, active, created_at FROM app_users WHERE kind = 'user' ORDER BY id")->fetchAll()), 'current_user_id' => life_os_user_id(), 'csrf' => $request->session()->token()]);
             }
             if ($method !== 'POST') {
                 return $this->reply(['error' => 'Method not allowed.'], 405);
@@ -69,7 +69,7 @@ final class UsersController extends BrowserEndpoint
             $active = $input['active'] ?? true;
             // Serialize account administration, including the last active administrator guard.
             $db->beginTransaction();
-            $all = $db->query('SELECT id, username, password_hash, role, active FROM app_users ORDER BY id FOR UPDATE')->fetchAll();
+            $all = $db->query('SELECT id, username, password_hash, role, active FROM app_users WHERE kind = \'user\' ORDER BY id FOR UPDATE')->fetchAll();
             $current = null;
             $target = null;
             foreach ($all as $user) {

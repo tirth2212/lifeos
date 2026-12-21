@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const LIFE_OS_SCHEMA_VERSION = 5;
+const LIFE_OS_SCHEMA_VERSION = 6;
 
 function life_os_schema_version(PDO $db): int {
     try { return (int) $db->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn(); }
@@ -23,7 +23,7 @@ function life_os_migrate(PDO $db): int {
         $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INT UNSIGNED PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
         $current = life_os_schema_version($db);
         $applied = 0;
-        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history'] as $version => $migration) {
+        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_household'] as $version => $migration) {
             if ($version <= $current) continue;
             $migration($db);
             $db->prepare('INSERT INTO schema_migrations (version) VALUES (?)')->execute([$version]);
@@ -33,6 +33,43 @@ function life_os_migrate(PDO $db): int {
     } finally {
         $release = $db->prepare('SELECT RELEASE_LOCK(?)'); $release->execute([$lock]);
     }
+}
+
+/**
+ * Couples: a household owns one hidden "Ours" account row (kind = 'household', inactive, no usable password).
+ * Additive and idempotent, so a partly applied migration can be resumed. Rollback is restoring the pre-migration
+ * mysqldump (older code must not run on a schema that has these tables; see docs/accounts.md).
+ */
+function life_os_schema_household(PDO $db): void
+{
+    $column = $db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'app_users' AND column_name = 'kind'");
+    if (!(int) $column->fetchColumn()) $db->exec("ALTER TABLE app_users ADD COLUMN kind ENUM('user','household') NOT NULL DEFAULT 'user'");
+    $db->exec("CREATE TABLE IF NOT EXISTS households (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        space_user_id INT UNSIGNED NOT NULL UNIQUE,
+        created_by INT UNSIGNED NOT NULL,
+        created_at INT UNSIGNED NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // UNIQUE(user_id) via the primary key: one household per person, enforced by the database.
+    $db->exec("CREATE TABLE IF NOT EXISTS household_members (
+        user_id INT UNSIGNED PRIMARY KEY,
+        household_id INT UNSIGNED NOT NULL,
+        joined_at INT UNSIGNED NOT NULL,
+        INDEX idx_household_members (household_id),
+        CONSTRAINT fk_household_members_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Only the SHA-256 of an invite token is stored.
+    $db->exec("CREATE TABLE IF NOT EXISTS household_invites (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        household_id INT UNSIGNED NOT NULL,
+        token_hash CHAR(64) NOT NULL UNIQUE,
+        created_by INT UNSIGNED NOT NULL,
+        expires_at INT UNSIGNED NOT NULL,
+        used_at INT UNSIGNED NULL,
+        used_by INT UNSIGNED NULL,
+        INDEX idx_household_invites (household_id, created_by),
+        CONSTRAINT fk_household_invites_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }
 
 /** Existing Notepad documents gain their first account-scoped revision. */

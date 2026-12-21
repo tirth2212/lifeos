@@ -42,6 +42,28 @@ The browser account-management endpoint is `/users.php`: GET lists account metad
 
 Deploy the complete Laravel release and its matching browser assets together. The existing account-management URLs are served by Laravel.
 
+## Couples (schema version 6)
+
+Two people can share a household. Each keeps a private workspace ("Mine"); the household also owns a hidden
+**Ours** account row (`app_users.kind = 'household'`, inactive, no usable password) that stores shared data with the
+same tables and `StateStore` as any account. A request chooses its space with the `X-Space: mine|ours` header
+(default `mine`). `Access::resolve` in `lib/access.php` runs in the browser-auth middleware before any controller:
+it accepts only those two names, checks household membership against the database on every request, and refuses
+everything else with 403. Ours is allowed only on `state.php`, `kanban.php`, `attachments.php`,
+`finance-obligations.php` and `habittify/api.php`; mail, credentials, users, time logs, notepad history, weather and
+`household.php` refuse it.
+
+Endpoints: `/household.php` (GET summary; POST `create`, `invite`, `leave`) and the public `/join/{token}` page.
+An invite token is 32 random bytes shown once, stored only as a SHA-256 hash, single use, valid seven days. A
+person without an account creates one at the join page and becomes a plain member (`role = 'user'`), not an
+administrator. The person who runs the install stays administrator and can reset any password.
+
+A household holds two people; one person belongs to at most one (`household_members.user_id` is the primary key).
+Leaving removes access at once, revokes that person's unused invite links, and moves or deletes no rows.
+
+Rollback for version 6 is restoring the `mysqldump` taken before upgrading (older code must not run on this schema).
+Tests: `tests/household_test.php` (MySQL) and the household section of `laravel/tests/http-contract.mjs`.
+
 ## Implementation validation
 
 Validate account/schema changes on a disposable database before production deployment. Automated coverage: `tests/api_test.php` (second account cannot read or change the first account's API resources), `laravel/tests/http-contract.mjs` (account creation, deactivation, password changes, and a route walk as the second account), `tests/migrations_test.php` (legacy-owner migration) and `tests/user_context_test.php` (CLI has no default account). Mail, Kanban attachments and the API bearer token are covered by the HTTP contract only for the routes it walks.

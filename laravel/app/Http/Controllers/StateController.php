@@ -30,11 +30,12 @@ final class StateController extends BrowserEndpoint
         require_once dirname(__DIR__, 4).'/lib/date_preferences.php';
 
         try {
-            $accountId = (int) $request->attributes->get('lifeos.account')['id'];
+            // The space the request resolved to (the person, or their household's Ours), set before this controller runs.
+            $accountId = life_os_user_id();
             if ($request->isMethod('GET')) {
                 return $this->reply($this->state->snapshot($accountId) + [
                     'csrf' => $request->session()->token(),
-                    'user_id' => $accountId,
+                    'user_id' => (int) $request->attributes->get('lifeos.account')['id'],
                     'default_timezone' => life_os_timezone(),
                 ]);
             }
