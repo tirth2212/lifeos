@@ -76,6 +76,11 @@ jobs:
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password
         run: php tests/household_test.php 3308
 
+      - name: Run state space tests
+        env:
+          LIFEOS_TEST_DB_PASSWORD: fixture-only-password
+        run: php tests/state_space_test.php 3308
+
       - name: Run API tests
         run: php tests/api_test.php
 
