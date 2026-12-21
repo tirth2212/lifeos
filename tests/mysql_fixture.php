@@ -28,6 +28,7 @@ $db->exec('DELETE FROM habit_logs');
 $db->exec('DELETE FROM habits');
 $db->exec('DELETE FROM categories');
 require_once $root . '/lib/state_store.php';
+$GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
 $store = new StateStore($db);
 $store->mutate(['kanban_boards_v1' => []], function (array &$docs) { $docs['kanban_boards_v1'] = ['activeBoardId' => 'fixture-board', 'boards' => [['id' => 'fixture-board', 'name' => 'Fixture', 'columns' => [['id' => 'todo', 'name' => 'To Do', 'cards' => []], ['id' => 'progress', 'name' => 'In Progress', 'cards' => []], ['id' => 'review', 'name' => 'Review', 'cards' => []], ['id' => 'done', 'name' => 'Done', 'cards' => []]]]]]; });
 $db->exec("INSERT INTO categories(name, created_at) VALUES ('Learning', '2026-01-01')");

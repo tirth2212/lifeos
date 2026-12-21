@@ -282,6 +282,19 @@ await request(deletePath, {...auth, method:'DELETE', want:404});
 await request(logPath+'/'+running.id, {...auth, method:'DELETE'});
 assert.equal((await request(logPath, auth)).data.active, null);
 
+// Phase 0 route walk: every browser endpoint, called as the second account while the owner still has data in
+// all of them, must not echo anything the owner stored. JSON is re-serialised so escaped Unicode still matches.
+const ownerMarkers = ['private-demo', 'public-demo', 'Owner fixture habit', 'Laravel cutover fixture',
+    'تماس با علی', 'مطالعهٔ آزمایشی', 'attachment fixture'];
+const walkedRoutes = [['/state.php', 200], [habits + 'categories', 200], [habits + 'habits', 200],
+    [habits + 'logs&start=2028-01-01&end=2028-12-31', 200], ['/mail.php?view=settings', 200], ['/notepad-history.php', 200],
+    ['/finance-obligations.php', 200], ['/time-logs.php', 200], ['/credentials.php', 200], ['/attachments.php?id=' + id, 404]];
+for (const [path, want] of walkedRoutes) {
+    const walked = await request(path, {session:'other', want});
+    const body = walked.data ? JSON.stringify(walked.data) : walked.text;
+    for (const marker of ownerMarkers) assert.ok(!body.includes(marker), path + ' leaked owner data: ' + marker);
+}
+
 const attachment = await request('/attachments.php?id='+id, {...auth, json:false});
 assert.equal(attachment.text,'attachment fixture');
 assert(attachment.response.headers.get('content-disposition')?.startsWith('attachment;'));
