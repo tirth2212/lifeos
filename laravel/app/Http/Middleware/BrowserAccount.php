@@ -50,6 +50,7 @@ final class BrowserAccount
             return response()->json(['error' => $denied->getMessage()], 403)->header('Cache-Control', 'no-store');
         }
 
-        return $this->scope->run($actingAs, fn () => $next($request));
+        // In the shared space the person is still the signed-in one: their language and date settings follow them.
+        return $this->scope->run($actingAs, fn () => $next($request), (int) $row['id']);
     }
 }

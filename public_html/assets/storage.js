@@ -7,6 +7,8 @@
     'edi_os_theme', 'edifinance_theme', 'habittify_theme',
     'edi_kanban_theme', 'edi_goals_theme', 'edi_notes_theme'
   ];
+  // The space this tab works in (see space.js): "mine", or "ours" for the household's shared space.
+  const space = window.lifeOsSpace?.current() ?? 'mine';
   const cache = new Map();
   const revisions = new Map();
   const conflicts = new Set();
@@ -183,6 +185,8 @@
         const before = new Map(edits);
         const response = await fetch('/state.php', {headers:{Accept:'application/json'}, cache:'no-store', redirect:'error'});
         if (window.lifeOsSpa && response.status === 401) { clearSession(); return; }
+        // The household ended while this tab was in Ours: fall back to your own space.
+        if (response.status === 403 && space === 'ours') { window.lifeOsSpace.reset(); return; }
         if (!response.ok) return;
         const payload = await response.json();
         if (payload.user_id !== userId) { clearSession(); return; }
@@ -204,11 +208,16 @@
 
   window.appStorageReady = (async () => {
     const response = await fetch('/state.php', {headers:{Accept:'application/json'}, cache:'no-store', redirect:'error'});
-    if (!response.ok) throw new Error(`MySQL load failed (${response.status})`);
+    if (!response.ok) {
+      // A tab left in Ours after the household ended, or after another person signed in: use your own space.
+      if (response.status === 403 && space === 'ours') window.lifeOsSpace.reset();
+      throw new Error(`MySQL load failed (${response.status})`);
+    }
     const payload = await response.json();
     if (!Number.isInteger(payload.user_id) || payload.user_id < 1) throw new Error('Unable to identify the signed-in account.');
     userId = payload.user_id;
-    channel = 'BroadcastChannel' in window ? new BroadcastChannel(`edi-life-os-state-${userId}`) : null;
+    // Tabs in different spaces must not hear each other's saves, so the shared space has its own channel.
+    channel = 'BroadcastChannel' in window ? new BroadcastChannel(`edi-life-os-state-${userId}${space === 'ours' ? '-ours' : ''}`) : null;
     if (channel) channel.onmessage = receiveBroadcast;
     csrf = payload.csrf;
     if (typeof payload.default_timezone === 'string') defaultTimezone = payload.default_timezone;
@@ -217,8 +226,8 @@
       if (keys.includes(key) && typeof value === 'string') cache.set(key, value);
     }
     // Archive divergent browser values in MySQL before clearing old copies.
-    // Unscoped legacy browser records belong only to the original account.
-    if (userId !== 1) return;
+    // Unscoped legacy browser records belong only to the original account, never to a shared space.
+    if (userId !== 1 || space === 'ours') return;
     for (const key of keys) {
       let legacy;
       try { legacy = localStorage.getItem(key); } catch { continue; }

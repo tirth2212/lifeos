@@ -13,7 +13,7 @@ final class StateStore
 
     public function raw(string $key): ?string
     {
-        $query = $this->db->prepare('SELECT state_value FROM app_state WHERE user_id = ' . life_os_user_id() . ' AND state_key = ?');
+        $query = $this->db->prepare('SELECT state_value FROM app_state WHERE user_id = ' . life_os_state_owner($key) . ' AND state_key = ?');
         $query->execute([$key]);
         $value = $query->fetchColumn();
         return $value === false ? null : (string) $value;
@@ -26,20 +26,21 @@ final class StateStore
 
     public function compareAndSwap(string $key, string $value, ?string $revision): string
     {
+        $owner = life_os_state_owner($key);
         $this->db->beginTransaction();
         try {
             $mysql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
             // Reserve missing rows too. The placeholder is rolled back on conflict.
-            $insert = $this->db->prepare($mysql ? 'INSERT INTO app_state (user_id, state_key, state_value) VALUES (' . life_os_user_id() . ', ?, ?) ON DUPLICATE KEY UPDATE state_key = VALUES(state_key)' : 'INSERT OR IGNORE INTO app_state (user_id, state_key, state_value) VALUES (' . life_os_user_id() . ', ?, ?)');
+            $insert = $this->db->prepare($mysql ? 'INSERT INTO app_state (user_id, state_key, state_value) VALUES (' . $owner . ', ?, ?) ON DUPLICATE KEY UPDATE state_key = VALUES(state_key)' : 'INSERT OR IGNORE INTO app_state (user_id, state_key, state_value) VALUES (' . $owner . ', ?, ?)');
             $insert->execute([$key, '']);
             $created = $insert->rowCount() === 1;
-            $select = $this->db->prepare('SELECT state_value FROM app_state WHERE user_id = ' . life_os_user_id() . ' AND state_key = ?' . ($mysql ? ' FOR UPDATE' : ''));
+            $select = $this->db->prepare('SELECT state_value FROM app_state WHERE user_id = ' . $owner . ' AND state_key = ?' . ($mysql ? ' FOR UPDATE' : ''));
             $select->execute([$key]);
             $current = (string) $select->fetchColumn();
             $actual = $created ? null : hash('sha256', $current);
             if ($actual !== $revision) throw new ApiException(409, 'state_conflict', 'Saved data changed elsewhere. Reload before editing again.');
             if ($key === 'edi_notepad_v1') notepad_capture_revisions($this->db, $created ? null : $current, $value);
-            $write = $this->db->prepare('UPDATE app_state SET state_value = ? WHERE user_id = ' . life_os_user_id() . ' AND state_key = ?');
+            $write = $this->db->prepare('UPDATE app_state SET state_value = ? WHERE user_id = ' . $owner . ' AND state_key = ?');
             $write->execute([$value, $key]);
             $this->db->commit();
             return hash('sha256', $value);

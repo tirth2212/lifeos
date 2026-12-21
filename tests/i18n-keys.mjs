@@ -50,6 +50,8 @@ export const EXTRA_KEYS = [
   'Leave your household first.', 'Household was not created.', 'Create a household first.', 'Household was not joined.',
   'That username is already in use.', 'This invite link has expired or was already used.', 'This household is full.',
   'You are not in a household.', 'An active account is required.',
+  // Shown by space.js, which runs before the Vue app.
+  'Could not download the file. Try again.',
 ];
 
 function files(directory, pattern) {

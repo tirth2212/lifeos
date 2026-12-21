@@ -1932,5 +1932,9 @@
   "This invite link has expired or was already used.": "این پیوند دعوت منقضی شده یا قبلاً استفاده شده است.",
   "This household is full.": "ظرفیت این خانواده تکمیل است.",
   "You are not in a household.": "شما عضو هیچ خانواده‌ای نیستید.",
-  "An active account is required.": "یک حساب فعال لازم است."
+  "An active account is required.": "یک حساب فعال لازم است.",
+  "Mine": "شخصی",
+  "Ours": "مشترک",
+  "Shared with your partner": "مشترک با شریک زندگی‌تان",
+  "Could not download the file. Try again.": "دانلود فایل ممکن نشد. دوباره تلاش کنید."
 }

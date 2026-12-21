@@ -32,10 +32,11 @@ final class StateController extends BrowserEndpoint
         try {
             // The space the request resolved to (the person, or their household's Ours), set before this controller runs.
             $accountId = life_os_user_id();
+            $personId = (int) $request->attributes->get('lifeos.account')['id'];
             if ($request->isMethod('GET')) {
-                return $this->reply($this->state->snapshot($accountId) + [
+                return $this->reply($this->state->snapshot($accountId, $personId) + [
                     'csrf' => $request->session()->token(),
-                    'user_id' => (int) $request->attributes->get('lifeos.account')['id'],
+                    'user_id' => $personId,
                     'default_timezone' => life_os_timezone(),
                 ]);
             }
@@ -53,7 +54,9 @@ final class StateController extends BrowserEndpoint
             $payload = json_decode($raw, true);
             $key = $payload['key'] ?? null;
             $value = $payload['value'] ?? null;
-            if (! is_string($key) || (! in_array($key, self::KEYS, true) && ! preg_match('/^legacy_backup_[0-9a-f]{32}$/D', $key)) || ! is_string($value)) {
+            // Archived browser copies are a personal import: they never go into the shared space.
+            $archive = $accountId === $personId && is_string($key) && preg_match('/^legacy_backup_[0-9a-f]{32}$/D', $key);
+            if (! is_string($key) || (! in_array($key, self::KEYS, true) && ! $archive) || ! is_string($value)) {
                 return $this->reply(['error' => 'Invalid data'], 400);
             }
             if (! life_os_date_preference_valid($key, $value)) {

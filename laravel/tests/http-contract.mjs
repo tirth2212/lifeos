@@ -330,6 +330,20 @@ await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'edi_todo
 assert.equal((await request('/state.php', {...partnerAuth, ...ours})).data.data.edi_todos_v1, sharedTodos);
 assert.equal((await request('/state.php', partnerAuth)).data.data.edi_todos_v1, undefined);
 assert.notEqual((await request('/state.php', auth)).data.data.edi_todos_v1, sharedTodos);
+// Preferences follow the person into Ours; shared content stays shared.
+await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'edi_language_v1', value:'fa', revision:null}});
+assert.equal((await request('/state.php', auth)).data.data.edi_language_v1, 'fa');
+const ownerInOurs = (await request('/state.php', {...auth, ...ours})).data;
+assert.equal(ownerInOurs.data.edi_language_v1, 'fa');
+assert.equal(ownerInOurs.data.edi_calendar_v1, 'jalali');
+assert.equal(ownerInOurs.data.edi_todos_v1, sharedTodos);
+assert.equal(ownerInOurs.user_id, 1, 'The state reply still names the person, not the household');
+const partnerInOurs = (await request('/state.php', {...partnerAuth, ...ours})).data;
+assert.equal(partnerInOurs.data.edi_language_v1, undefined);
+assert.equal(partnerInOurs.revisions.edi_language_v1, undefined);
+assert.equal(partnerInOurs.data.edi_calendar_v1, undefined);
+assert.equal(partnerInOurs.data.edi_todos_v1, sharedTodos);
+await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'legacy_backup_' + 'a'.repeat(32), value:'x', revision:null}, want:400});
 for (const path of ['/mail.php?view=settings', '/credentials.php', '/users.php', '/household.php', '/time-logs.php', '/notepad-history.php', '/weather.php']) {
     await request(path, {...auth, ...ours, want:403});
 }
