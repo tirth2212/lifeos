@@ -8,6 +8,7 @@ if (!preg_match('/^lifeos_api_test_[a-f0-9]{12}$/D', basename($directory)) || re
 require $directory . '/db.php';
 require dirname(__DIR__) . '/lib/state_store.php';
 $db = life_os_db();
+$GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
 $store = new StateStore($db);
 $db->exec("DELETE FROM app_state WHERE state_key = 'concurrency_fixture'");
 $workers = [];

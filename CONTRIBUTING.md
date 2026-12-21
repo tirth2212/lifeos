@@ -31,6 +31,7 @@ node --test tests/*.test.mjs
 composer install
 vendor/bin/phpunit
 php tests/api_test.php
+php tests/user_context_test.php
 php tests/obligations_test.php
 php tests/credentials_test.php
 npm ci --prefix mcp && npm test --prefix mcp

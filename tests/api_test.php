@@ -11,6 +11,7 @@ $db->exec('CREATE TABLE app_state (user_id INTEGER NOT NULL DEFAULT 1, state_key
 $db->exec('CREATE TABLE habits (id INTEGER PRIMARY KEY, name TEXT, category TEXT, color TEXT, icon TEXT, created_at TEXT, archived INTEGER DEFAULT 0, user_id INTEGER NOT NULL DEFAULT 1)');
 $db->exec('CREATE TABLE habit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, habit_id INTEGER, log_date TEXT, done INTEGER, created_at TEXT, user_id INTEGER NOT NULL DEFAULT 1, UNIQUE(habit_id, log_date))');
 $db->exec("INSERT INTO habits (id, name, category, color, icon, created_at, archived) VALUES (1, 'Reading', 'Learning', '#fff', '✓', '2026-01-01', 0), (2, 'Archived', '', '', '', '', 1)");
+$GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
 $store = new StateStore($db);
 $checks = 0;
 function check(bool $condition, string $label): void { global $checks; if (!$condition) throw new RuntimeException('FAIL: ' . $label); $checks++; }
@@ -152,6 +153,51 @@ request('POST', 'notes', ['title' => 'Second account note']);
 check(count($store->get(NOTES_KEY, ['notes' => []])['notes']) === 1, 'second account writes its own notes document');
 $GLOBALS['life_os_request_user_id'] = 1;
 check($store->raw(NOTES_KEY) === $ownerNotes, 'owner notes unchanged by the second account');
+
+// Phase 0 isolation sweep: the second account cannot read or change anything the owner has, on any route,
+// and everything it writes lands in its own rows. Account 1's rows must be byte-identical afterwards.
+$GLOBALS['life_os_request_user_id'] = 1;
+$ownerGoal = request('POST', 'goals', ['title' => 'Owner goal']);
+$ownerNote = request('POST', 'notes', ['title' => 'Owner note', 'body' => 'private to account 1']);
+$ownerSnapshot = function () use ($db): string {
+    $parts = [];
+    foreach (['app_state', 'habits', 'habit_logs'] as $table) $parts[] = json_encode($db->query("SELECT * FROM $table WHERE user_id = 1 ORDER BY 1, 2, 3")->fetchAll());
+    return hash('sha256', implode('|', $parts));
+};
+$snapshotBefore = $ownerSnapshot();
+$ownerRaw = [];
+foreach ($db->query('SELECT state_key FROM app_state WHERE user_id = 1')->fetchAll(PDO::FETCH_COLUMN) as $key) $ownerRaw[$key] = $store->raw($key);
+check(count($ownerRaw) >= 4, 'owner has several documents to protect');
+$GLOBALS['life_os_request_user_id'] = 2;
+foreach ($ownerRaw as $key => $raw) check($store->raw($key) !== $raw, 'second account does not read owner document ' . $key);
+check(!in_array('Owner goal', array_column(request('GET', 'goals'), 'title'), true), 'second account goal list excludes owner goals');
+check(!in_array('Deploy API', array_column(request('GET', 'tasks'), 'title'), true), 'second account task list excludes owner cards');
+check(!in_array('Owner note', array_column(request('GET', 'notes'), 'title'), true), 'second account note list excludes owner notes');
+check(habits_active($db) === [], 'second account has no owner habits');
+$dashboard = json_encode(request('GET', 'dashboard'));
+check(!str_contains($dashboard, 'Owner goal') && !str_contains($dashboard, 'Owner note') && !str_contains($dashboard, 'Deploy API'), 'second account dashboard leaks nothing');
+try { $financeView = json_encode(request('GET', 'finance')); } catch (ApiException) { $financeView = ''; }
+check(!str_contains($financeView, 'Dinner') && !str_contains($financeView, 'Air Shoes'), 'second account finance excludes owner entries');
+fails(fn () => request('GET', 'goals/' . $ownerGoal['id']), 404, 'second account cannot read an owner goal by id');
+fails(fn () => request('PATCH', 'goals/' . $ownerGoal['id'], ['title' => 'Taken over']), 404, 'second account cannot edit an owner goal');
+fails(fn () => request('DELETE', 'goals/' . $ownerGoal['id']), 404, 'second account cannot delete an owner goal');
+fails(fn () => request('GET', 'notes/' . $ownerNote['id']), 404, 'second account cannot read an owner note by id');
+fails(fn () => request('PATCH', 'notes/' . $ownerNote['id'], ['body' => 'Taken over']), 404, 'second account cannot edit an owner note');
+fails(fn () => request('DELETE', 'notes/' . $ownerNote['id']), 404, 'second account cannot delete an owner note');
+fails(fn () => request('PATCH', 'tasks/' . $card['id'], ['title' => 'Taken over']), 404, 'second account cannot edit an owner card');
+fails(fn () => request('POST', 'tasks/' . $card['id'] . '/complete'), 404, 'second account cannot complete an owner card');
+fails(fn () => request('DELETE', 'tasks/' . $card['id']), 404, 'second account cannot delete an owner card');
+seed(KANBAN_KEY, ['activeBoardId' => 'b2', 'boards' => [['id' => 'b2', 'columns' => [['id' => 'c2', 'name' => 'Open', 'cards' => []]]]]]);
+seed(FINANCE_KEY, ['Oct 2026' => ['incomes' => [], 'expenses' => [], 'categories' => [['id' => 'food', 'label' => 'Food', 'target' => 100]]]]);
+request('POST', 'goals', ['title' => 'Second account goal']);
+request('POST', 'tasks', ['source' => 'kanban', 'board_id' => 'b2', 'column_id' => 'c2', 'title' => 'Second account card']);
+request('POST', 'notes', ['title' => 'Second account only']);
+request('POST', 'finance/expenses', ['category_id' => 'food', 'amount' => 5, 'description' => 'Second account lunch', 'date' => '2026-10-08']);
+$GLOBALS['life_os_request_user_id'] = 1;
+check($ownerSnapshot() === $snapshotBefore, 'owner rows are byte-identical after the second account used every route');
+check(request('GET', 'goals/' . $ownerGoal['id'])['title'] === 'Owner goal', 'owner goal survives');
+check(!str_contains(json_encode(request('GET', 'tasks')), 'Second account card'), 'owner task list excludes second account cards');
+check(!str_contains(json_encode(request('GET', 'finance')), 'Second account lunch'), 'owner finance excludes second account entries');
 $previousZone = getenv('LIFEOS_TIMEZONE');
 putenv('LIFEOS_TIMEZONE=America/New_York');
 try {
@@ -174,13 +220,13 @@ try {
     check($db->query('SELECT log_date FROM habit_logs')->fetchColumn() === request('GET', 'dashboard')['today'], 'implicit habit date uses dashboard day');
     $GLOBALS['life_os_request_user_id'] = 2;
     check(life_os_workspace_dates($store) === ['timezone' => 'America/New_York', 'calendar' => 'gregorian'], 'another account does not inherit override');
-    unset($GLOBALS['life_os_request_user_id']);
+    $GLOBALS['life_os_request_user_id'] = 1;
     check(life_os_effective_dates()['calendar'] === 'gregorian', 'request scope restored');
     $store->compareAndSwap(LIFE_OS_CALENDAR_KEY, 'gregorian', $calendarRevision);
     $store->compareAndSwap(LIFE_OS_TIMEZONE_KEY, 'system', hash('sha256','America/New_York'));
     check(request('GET', 'dashboard')['timezone'] === 'America/New_York', 'inherit restores operator timezone');
 } finally {
-    unset($GLOBALS['life_os_request_user_id']);
+    $GLOBALS['life_os_request_user_id'] = 1;
     putenv($previousZone === false ? 'LIFEOS_TIMEZONE' : 'LIFEOS_TIMEZONE='.$previousZone);
 }
 echo "PASS: $checks isolated API assertions\n";

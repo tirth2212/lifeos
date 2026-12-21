@@ -7,6 +7,7 @@ declare(strict_types=1);
 putenv('LIFEOS_SECRET_KEY=mail-test-only-key');
 putenv('LIFEOS_TIMEZONE=UTC');
 require_once dirname(__DIR__) . '/lib/mail.php';
+$GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
 
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE mail_accounts (user_id INTEGER PRIMARY KEY, imap_host TEXT NOT NULL, imap_user TEXT NOT NULL, imap_secret TEXT NOT NULL, ai_provider TEXT NOT NULL DEFAULT \'\', ai_model TEXT NOT NULL DEFAULT \'\', ai_base_url TEXT NOT NULL DEFAULT \'\', ai_secret TEXT NULL, inbox_json TEXT NULL, inbox_at INTEGER NULL, digest_attempt_at INTEGER NULL, updated_at TEXT NULL)');

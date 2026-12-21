@@ -9,6 +9,7 @@ require_once dirname(__DIR__) . '/lib/kanban_goal.php';
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE app_state (user_id INTEGER NOT NULL DEFAULT 1, state_key TEXT NOT NULL, state_value TEXT NOT NULL, PRIMARY KEY (user_id, state_key))');
 $db->exec('CREATE TABLE card_attachments (attachment_id TEXT PRIMARY KEY, board_id TEXT NOT NULL, card_id TEXT NOT NULL, filename TEXT NOT NULL, byte_size INTEGER NOT NULL, user_id INTEGER NOT NULL DEFAULT 1)');
+$GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
 $store = new StateStore($db);
 $checks = 0;
 function check(bool $condition, string $label): void { global $checks; if (!$condition) throw new RuntimeException('FAIL: ' . $label); $checks++; }

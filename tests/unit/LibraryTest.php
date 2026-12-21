@@ -8,6 +8,16 @@ require_once dirname(__DIR__, 2) . '/lib/http_cache.php';
 
 final class LibraryTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $GLOBALS['life_os_request_user_id'] = 1; // CLI has no default account
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['life_os_request_user_id']);
+    }
+
     public function testStateMutationRollsBackEveryDocumentOnFailure(): void
     {
         $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);

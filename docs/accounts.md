@@ -44,4 +44,4 @@ Deploy the complete Laravel release and its matching browser assets together. Th
 
 ## Implementation validation
 
-The account/schema changes need functional validation on a disposable database before production deployment, including separate-user reads/writes, account creation, deactivation, password changes and legacy-owner migration. Automated tests are not added or run as part of this implementation request.
+Validate account/schema changes on a disposable database before production deployment. Automated coverage: `tests/api_test.php` (second account cannot read or change the first account's API resources), `laravel/tests/http-contract.mjs` (account creation, deactivation, password changes, and a route walk as the second account), `tests/migrations_test.php` (legacy-owner migration) and `tests/user_context_test.php` (CLI has no default account). Mail, Kanban attachments and the API bearer token are covered by the HTTP contract only for the routes it walks.

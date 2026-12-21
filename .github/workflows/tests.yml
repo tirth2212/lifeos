@@ -74,6 +74,9 @@ jobs:
       - name: Run API tests
         run: php tests/api_test.php
 
+      - name: Run user context tests
+        run: php tests/user_context_test.php
+
       - name: Run obligations tests
         run: php tests/obligations_test.php
       - name: Run Kanban card to goal tests
