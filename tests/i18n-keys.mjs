@@ -43,6 +43,13 @@ export const EXTRA_KEYS = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
   'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat',
   'yellow', 'pink', 'blue', 'green', 'lavender', 'peach',
+  // Household panel: static copy, status messages and the server's error messages.
+  'Household', 'Share a space with your partner. Your own workspace stays private to you.',
+  'Household created.', 'Invite link ready.', 'You left the household.', 'Link copied.',
+  'Could not copy. Select the link and copy it by hand.',
+  'Leave your household first.', 'Household was not created.', 'Create a household first.', 'Household was not joined.',
+  'That username is already in use.', 'This invite link has expired or was already used.', 'This household is full.',
+  'You are not in a household.', 'An active account is required.',
 ];
 
 function files(directory, pattern) {
