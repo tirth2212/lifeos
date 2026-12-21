@@ -19,7 +19,7 @@ final class BrowserAccounts
             return null;
         }
 
-        $query = $this->database->connection()->prepare('SELECT id, username, password_hash, role, active FROM app_users WHERE id = ?');
+        $query = $this->database->connection()->prepare('SELECT id, username, password_hash, role, active FROM app_users WHERE id = ? AND kind = \'user\'');
         $query->execute([$id]);
         $row = $query->fetch();
         if (! $row || ! (bool) $row['active'] || ! hash_equals(self::fingerprint($row), (string) $session->get('account.fingerprint'))) {
@@ -39,7 +39,7 @@ final class BrowserAccounts
             throw new LoginThrottled($retry);
         }
 
-        $query = $db->prepare('SELECT id, username, password_hash, role, active FROM app_users WHERE username = ?');
+        $query = $db->prepare('SELECT id, username, password_hash, role, active FROM app_users WHERE username = ? AND kind = \'user\'');
         $query->execute([$username]);
         $row = $query->fetch();
         $verified = password_verify($password, (string) ($row['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi'));

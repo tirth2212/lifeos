@@ -9,10 +9,11 @@ const owner = 'migration-fixture';
 const secret = 'fixture-password-only';
 const bearer = 'Bearer fixture-only-token-at-least-thirty-two-bytes';
 let checks = 0;
-const accounts = { owner: new Map(), other: new Map(), parallel: new Map() };
+const accounts = { owner: new Map(), other: new Map(), parallel: new Map(), partner: new Map() };
 
-async function request(path, { session, method = 'GET', body, csrf, token, want = 200, json = true } = {}) {
+async function request(path, { session, method = 'GET', body, csrf, token, want = 200, json = true, space } = {}) {
     const headers = {};
+    if (space !== undefined) headers['X-Space'] = space;
     if (json) headers.Accept = 'application/json';
     if (csrf) headers['X-CSRF-Token'] = csrf;
     if (token) headers.Authorization = token;
@@ -45,7 +46,7 @@ async function login(session, username, password, redirect = '/') {
     return (await request('/state.php', { session })).data;
 }
 
-for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','mail.php','weather.php','attachments.php','time-logs.php']) {
+for (const path of ['state.php','users.php','credentials.php','habittify/api.php','kanban.php','finance-obligations.php','notepad-history.php','mail.php','weather.php','attachments.php','time-logs.php','household.php']) {
     await request('/' + path, { want: 401 });
 }
 await request('/api/v1/health', { want: 401 });
@@ -294,6 +295,54 @@ for (const [path, want] of walkedRoutes) {
     const body = walked.data ? JSON.stringify(walked.data) : walked.text;
     for (const marker of ownerMarkers) assert.ok(!body.includes(marker), path + ' leaked owner data: ' + marker);
 }
+
+// Phase 1 household: create, invite, join with a new account, the shared space, the deny list, and leaving.
+assert.equal((await request('/household.php', auth)).data.household, null);
+await request('/household.php', {session:'owner', method:'POST', body:{action:'create'}, want:403});
+await request('/household.php', {...auth, method:'POST', body:{action:'nonsense'}, want:400});
+await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:403});
+assert.equal((await request('/household.php', {...auth, method:'POST', body:{action:'create'}, want:201})).data.household.members.length, 1);
+await request('/household.php', {...auth, method:'POST', body:{action:'create'}, want:409});
+const invite = (await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:201})).data.link;
+assert.match(invite, /^\/join\/[0-9a-f]{64}$/);
+await request('/join/' + '0'.repeat(64), {session:'partner', json:false, want:410});
+const joinPage = await request(invite, {session:'partner', json:false});
+assert.match(joinPage.text, /migration-fixture invited you/);
+assert.equal(joinPage.response.headers.get('referrer-policy'), 'no-referrer');
+const joinToken = joinPage.text.match(/name="_token" value="([^"]+)"/)?.[1];
+const joinBody = (extra = {}) => new URLSearchParams({_token:joinToken, username:'partner-fixture',
+    password:'partner-fixture-password', confirm_password:'partner-fixture-password', ...extra});
+await request(invite, {session:'partner', method:'POST', json:false, want:403, body:new URLSearchParams({username:'x'})});
+await request(invite, {session:'partner', method:'POST', json:false, want:422, body:joinBody({confirm_password:'a-different-password'})});
+await request(invite, {session:'partner', method:'POST', json:false, want:409, body:joinBody({username})});
+const joined = await request(invite, {session:'partner', method:'POST', json:false, want:303, body:joinBody()});
+assert.equal(new URL(joined.response.headers.get('location'), base).pathname, '/');
+const partnerState = (await request('/state.php', {session:'partner'})).data;
+assert.notEqual(partnerState.user_id, first.user_id);
+const partnerAuth = {session:'partner', csrf:partnerState.csrf};
+await request(invite, {session:'partner', json:false, want:410});
+assert.equal((await request('/household.php', partnerAuth)).data.household.members.length, 2);
+await request('/users.php', {session:'partner', want:403});
+assert((await request('/users.php', auth)).data.users.every(user => !user.username.startsWith('household-')));
+const ours = {space:'ours'};
+const sharedTodos = JSON.stringify({tasks:[{id:'shared-1', title:'ours task'}]});
+await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'edi_todos_v1', value:sharedTodos, revision:null}});
+assert.equal((await request('/state.php', {...partnerAuth, ...ours})).data.data.edi_todos_v1, sharedTodos);
+assert.equal((await request('/state.php', partnerAuth)).data.data.edi_todos_v1, undefined);
+assert.notEqual((await request('/state.php', auth)).data.data.edi_todos_v1, sharedTodos);
+for (const path of ['/mail.php?view=settings', '/credentials.php', '/users.php', '/household.php', '/time-logs.php', '/notepad-history.php', '/weather.php']) {
+    await request(path, {...auth, ...ours, want:403});
+}
+for (const forged of ['5', 'OURS', 'household', 'ours;', 'ours,mine']) await request('/state.php', {...auth, space:forged, want:403});
+await request('/state.php', {session:'other', csrf:second.csrf, ...ours, want:403});
+const crowded = (await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:201})).data.link;
+const crowdedToken = (await request(crowded, {session:'other', json:false})).text.match(/name="_token" value="([^"]+)"/)?.[1];
+await request(crowded, {session:'other', method:'POST', json:false, want:409, body:new URLSearchParams({_token:crowdedToken})});
+await request('/household.php', {...partnerAuth, ...ours, method:'POST', body:{action:'leave'}, want:403});
+assert.equal((await request('/household.php', {...partnerAuth, method:'POST', body:{action:'leave'}})).data.household, null);
+await request('/state.php', {...partnerAuth, ...ours, want:403});
+assert.equal((await request('/state.php', {...auth, ...ours})).data.data.edi_todos_v1, sharedTodos);
+await request('/household.php', {...partnerAuth, method:'POST', body:{action:'leave'}, want:409});
 
 const attachment = await request('/attachments.php?id='+id, {...auth, json:false});
 assert.equal(attachment.text,'attachment fixture');

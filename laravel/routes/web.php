@@ -8,6 +8,8 @@ use LifeOS\Http\Controllers\AttachmentsController;
 use LifeOS\Http\Controllers\AuthController;
 use LifeOS\Http\Controllers\CredentialsController;
 use LifeOS\Http\Controllers\HabitsController;
+use LifeOS\Http\Controllers\HouseholdController;
+use LifeOS\Http\Controllers\JoinController;
 use LifeOS\Http\Controllers\KanbanController;
 use LifeOS\Http\Controllers\MailController;
 use LifeOS\Http\Controllers\NotepadHistoryController;
@@ -24,6 +26,9 @@ Route::any('/api/v1/{path?}', ApiController::class)->where('path', '.*')->withou
 Route::get('/assets/vue/login.mjs', [AssetController::class, 'loginBundle'])->withoutMiddleware('web');
 Route::match(['get', 'post'], '/login.php', [AuthController::class, 'login']);
 Route::any('/logout.php', [AuthController::class, 'logout']);
+// An invite link lands here before anyone is signed in; the token is the only credential and is single use.
+Route::get('/join/{token}', [JoinController::class, 'show'])->where('token', '[A-Za-z0-9_-]{1,128}');
+Route::post('/join/{token}', [JoinController::class, 'join'])->where('token', '[A-Za-z0-9_-]{1,128}');
 Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/state.php', StateController::class);
     Route::post('/assistant-chat.php/{action}', AssistantChatController::class)->whereIn('action', ['message', 'apply', 'cancel']);
@@ -34,6 +39,7 @@ Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/credentials.php', CredentialsController::class);
     Route::any('/finance-obligations.php', ObligationsController::class);
     Route::any('/habittify/api.php', HabitsController::class);
+    Route::any('/household.php', HouseholdController::class);
     Route::any('/kanban.php', KanbanController::class);
     Route::any('/mail.php', MailController::class);
     Route::any('/notepad-history.php', NotepadHistoryController::class);

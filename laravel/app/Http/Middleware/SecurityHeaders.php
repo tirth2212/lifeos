@@ -17,7 +17,10 @@ final class SecurityHeaders
         $response = $next($request);
         $response->headers->set('Content-Security-Policy', self::CSP);
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        // A route that carries a secret in its URL (an invite link) may set a stricter policy first.
+        if (! $response->headers->has('Referrer-Policy')) {
+            $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
 
         return $response;

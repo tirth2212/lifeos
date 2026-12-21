@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace LifeOS\Http\Middleware;
 
+use Access;
+use AccessDenied;
 use Closure;
 use Illuminate\Http\Request;
 use LifeOS\Application\AccountScope;
 use LifeOS\Application\BrowserAccounts;
+use LifeOS\Infrastructure\Database;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 final class BrowserAccount
 {
-    public function __construct(private BrowserAccounts $accounts, private AccountScope $scope) {}
+    public function __construct(private BrowserAccounts $accounts, private AccountScope $scope, private Database $database) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -32,8 +35,21 @@ final class BrowserAccount
         }
 
         require_once dirname(__DIR__, 4).'/lib/user_context.php';
+        require_once dirname(__DIR__, 4).'/lib/access.php';
         $request->attributes->set('lifeos.account', $row);
 
-        return $this->scope->run((int) $row['id'], fn () => $next($request));
+        // Decide which account this request acts as before any controller runs. The client may only ask for the
+        // named spaces; its ids are never read, and membership is checked against the database on every request.
+        try {
+            $space = $request->headers->get('X-Space');
+            $actingAs = Access::resolve($this->database->connection(), (int) $row['id'], $space);
+            if ($actingAs !== (int) $row['id'] && ! Access::oursAllows($request->path())) {
+                throw new AccessDenied();
+            }
+        } catch (AccessDenied $denied) {
+            return response()->json(['error' => $denied->getMessage()], 403)->header('Cache-Control', 'no-store');
+        }
+
+        return $this->scope->run($actingAs, fn () => $next($request));
     }
 }

@@ -112,6 +112,7 @@ Existing browser calendar views still use Tehran dates.
 Run `php tests/migrations_test.php 3308` against an isolated local MySQL server
 (set `LIFEOS_TEST_DB_PASSWORD` if required) to verify upgrade preservation and
 one-time seeding. It creates and removes only randomly named test databases.
+`php tests/household_test.php 3308` does the same for households, invites and space resolution.
 
 See [ownership.md](ownership.md) for the single-owner design decision and the
 prerequisites for per-user OAuth integrations.
