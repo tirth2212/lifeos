@@ -7,6 +7,8 @@ import { hasNotes, htmlDocument, newNote, normalizeBook, noteSnippet, NOTEPAD, p
   type Format, type Note, type NoteBook, type Sort } from './knowledge/notepad-model'
 import NotepadHistory from './knowledge/NotepadHistory.vue'
 import VoiceDictation from './knowledge/VoiceDictation.vue'
+import CopyToOurs from './CopyToOurs.vue'
+import { useSharing } from './useSharing'
 
 const props = defineProps<{active:boolean; params:Record<string,string>}>()
 const root = ref<HTMLElement>()
@@ -16,6 +18,7 @@ const toggle = ref<HTMLButtonElement>()
 const historyToggle = ref<HTMLButtonElement>()
 const history = ref<InstanceType<typeof NotepadHistory>>()
 const state = ref<NoteBook>()
+const sharing = useSharing()
 type BrowserStore = NonNullable<Window['appStorage']>
 type HistoryStore = BrowserStore & {
   getItem(key: string):string | null; getRevision(key: string):string | null;
@@ -413,8 +416,7 @@ onBeforeUnmount(() => {
         <div class="document-identity"><label class="sr-only" for="noteTitle">{{ t('Note name') }}</label><input id="noteTitle" :value="note.title" @input="inputTitle" @blur="save" class="note-title-input" dir="auto" maxlength="100" :placeholder="t('Untitled note')" autocomplete="off"><span class="document-caption">{{ t('Private document · Autosaved') }}</span></div>
       </div>
       <div class="header-actions">
-        <button type="button" id="noteHistory" ref="historyToggle" @click="history?.open()" class="fullscreen-btn" aria-haspopup="dialog">{{ t('Version history') }}</button>
-        <label class="format-picker"><span class="sr-only">{{ t('Note format') }}</span><select id="noteFormat" :value="format" @change="chooseFormat" :aria-label="t('Note format')"><option value="markdown">{{ t('Markdown') }}</option><option value="html">{{ t('HTML') }}</option></select></label>
+        <button type="button" id="noteHistory" ref="historyToggle" @click="history?.open()" class="fullscreen-btn" aria-haspopup="dialog">{{ t('Version history') }}</button>        <label class="format-picker"><span class="sr-only">{{ t('Note format') }}</span><select id="noteFormat" :value="format" @change="chooseFormat" :aria-label="t('Note format')"><option value="markdown">{{ t('Markdown') }}</option><option value="html">{{ t('HTML') }}</option></select></label>
         <button type="button" id="fullscreenNote" class="fullscreen-btn" :aria-pressed="fullscreen" @click="toggleFullscreen">{{ t(fullscreen ? 'Exit fullscreen' : 'Fullscreen') }}</button>
         <span class="save-status" id="saveStatus" role="status" :data-state="saveState">{{ notice }}</span>
         <div class="view-switch" role="group" :aria-label="t('Notepad layout')">
@@ -492,6 +494,7 @@ onBeforeUnmount(() => {
           <span id="writingStats">{{ writingStats }}</span>
           <span class="status-dot" aria-hidden="true">·</span>
           <span id="cursorPosition">{{ cursor }}</span>
+          <CopyToOurs type="page" :id="note.id" :partner="sharing.state.partner" :copy="sharing.copy" :disabled="dirty || saving" />
           <button type="button" id="downloadNote" :title="t(format === 'html' ? 'Download this note as HTML' : 'Download this note as Markdown')" @click="exportNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>{{ t(format === 'html' ? 'Export .html' : 'Export .md') }}</button>
         </footer>
       </div>

@@ -234,7 +234,8 @@ button svg, .search-field svg, .empty-icon svg { width: 16px; height: 16px; flex
 .reveal-note[hidden] { display: none; }
 
 /* Footer: colors on the left, actions on the right */
-.sticky-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0, 0, 0, .08); opacity: 0; transition: opacity 140ms ease; }
+.sticky .actions { margin-inline-start: auto; }
+.sticky-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0, 0, 0, .08); opacity: 0; transition: opacity 140ms ease; }
 .sticky:hover .sticky-footer, .sticky:focus-within .sticky-footer, .sticky.editing .sticky-footer, .sticky.connect-source .sticky-footer, .sticky.secret-locked .sticky-footer { opacity: 1; }
 @media (hover: none) { .sticky-footer { opacity: 1; } }
 .swatch { display: flex; gap: 5px; }

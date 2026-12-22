@@ -6,6 +6,8 @@ namespace LifeOS\Http\Controllers;
 
 use HouseholdException;
 use Illuminate\Http\Request;
+use LifeOS\Infrastructure\AttachmentStorage;
+use LifeOS\Infrastructure\Database;
 use PDO;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -16,6 +18,11 @@ use Throwable;
  */
 final class HouseholdController extends BrowserEndpoint
 {
+    public function __construct(Database $database, private AttachmentStorage $storage)
+    {
+        parent::__construct($database);
+    }
+
     public function handle(Request $request): Response
     {
         require_once dirname(__DIR__, 4).'/lib/household_view.php';
@@ -45,6 +52,7 @@ final class HouseholdController extends BrowserEndpoint
                 'invite' => $this->invited($db, $person),
                 'leave' => $this->left($db, $person),
                 'share_habit', 'score_sharing', 'score', 'dismiss_departed' => $this->shared($db, $person, $action, $input),
+                'copy' => $this->copied($db, $person, $input),
                 default => $this->reply(['error' => 'Invalid household action.'], 400),
             };
         } catch (HouseholdException $error) {
@@ -76,6 +84,19 @@ final class HouseholdController extends BrowserEndpoint
         household_leave($db, $person);
 
         return $this->reply($this->summary($db, $person));
+    }
+
+    private function copied(PDO $db, int $person, array $input): Response
+    {
+        require_once dirname(__DIR__, 4).'/lib/household_copy.php';
+        $type = $input['type'] ?? null;
+        $id = $input['id'] ?? null;
+        if (! is_string($type) || ! is_string($id) || $id === '' || strlen($id) > 100) {
+            return $this->reply(['error' => 'Invalid household action.'], 400);
+        }
+        household_copy($db, $person, $type, $id, $this->storage->copy(...), $this->storage->remove(...));
+
+        return $this->reply(['copied' => true], 201);
     }
 
     /** What the signed-in person lets their partner see. Every value is checked here before it is stored. */

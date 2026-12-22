@@ -7,8 +7,8 @@ import VoiceDictation from './VoiceDictation.vue'
 
 const props = defineProps<{ note:Sticky; editing:boolean; active:boolean; dimmed:boolean;
   connected:boolean; connecting:boolean; boardMode:boolean; spaceToPan:boolean; scale:number;
-  nextZ:() => number; t:Translator; locale:string; number:(value:number) => string }>()
-const emit = defineEmits<{edit:[]; exit:[]; changed:[]; connect:[]; target:[]; delete:[]; draft:[active:boolean];
+  nextZ:() => number; t:Translator; locale:string; number:(value:number) => string; canCopy?:boolean }>()
+const emit = defineEmits<{edit:[]; exit:[]; changed:[]; connect:[]; target:[]; delete:[]; copy:[]; draft:[active:boolean];
   gesture:[placement:Pick<Sticky,'x'|'y'|'w'|'h'>|null] }>()
 const paper = ref<HTMLElement>(), editor = ref<HTMLTextAreaElement>(), fields = ref<HTMLElement>()
 const revealed = ref(false)
@@ -207,6 +207,9 @@ function dictate(value:string) {
         <button type="button" :aria-pressed="note.secret" :title="privacy" :aria-label="privacy" @click="privacyToggle"><NotesIcon :name="note.secret ? 'lock' : 'unlock'"/></button>
         <button v-if="note.secret && revealed" type="button" :title="t('Hide secret note')" :aria-label="t('Hide secret note')"
           @click="emit('exit'); revealed=false"><NotesIcon name="hide"/></button>
+        <button v-if="canCopy && !note.secret" type="button" class="copy-note" :title="t('Copy to Ours')" :aria-label="t('Copy to Ours')" @click.stop="emit('copy')">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 10v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m3-13v6m-3-3h6"/></svg>
+        </button>
         <button type="button" class="delete-note" :title="t('Delete note')" :aria-label="t('Delete note')" @click.stop="emit('delete')"><NotesIcon name="delete"/></button>
       </div>
     </footer>

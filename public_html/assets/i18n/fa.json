@@ -1960,5 +1960,12 @@
   "Loading": "در حال بارگذاری",
   "Invite your partner before sharing.": "پیش از اشتراک‌گذاری شریک‌تان را دعوت کنید.",
   "Habit not found.": "عادت پیدا نشد.",
-  "Invalid score.": "امتیاز نامعتبر است."
+  "Invalid score.": "امتیاز نامعتبر است.",
+  "Copy to Ours": "کپی در مشترک",
+  "Copied to Ours": "در مشترک کپی شد",
+  "Couldn't copy. Retry": "کپی ممکن نشد. دوباره تلاش کنید",
+  "Still saving. Try again": "هنوز در حال ذخیره است. دوباره تلاش کنید",
+  "This is already in Ours.": "این از قبل در مشترک است.",
+  "Secret notes stay private. Turn off secret mode to copy it.": "یادداشت‌های محرمانه خصوصی می‌مانند. برای کپی، حالت محرمانه را خاموش کنید.",
+  "That item no longer exists. Save it and try again.": "این مورد دیگر وجود ندارد. ذخیره‌اش کنید و دوباره تلاش کنید."
 }

@@ -5,6 +5,8 @@ import KanbanCardTile from './kanban/KanbanCardTile.vue'
 import KanbanCardEditor from './kanban/KanbanCardEditor.vue'
 import {cardKey,defaultColumns,keyForColumn,locateCard,makeBoard,moveWithinBoard,type CardTarget,type KanbanBoard,type KanbanCard,type KanbanColumn,type KanbanLabel} from './kanban/model'
 import {browser,day,locale,newId,t,useKanban,type KanbanPin} from './kanban/useKanban'
+import CopyToOurs from './CopyToOurs.vue'
+import { useSharing } from './useSharing'
 import 'virtual:lifeosScoped-kanban.css'
 
 type Intent='edit'|'move'|'goal'
@@ -14,6 +16,7 @@ type EditSession={target:CardTarget;intent:Intent;routeOwned:boolean;pin:KanbanP
 
 const props=defineProps<{active:boolean;params:Record<string,string>}>()
 const {doc,confirmed,loaded,pending,error,adopt,edit,transfer,same}=useKanban()
+const sharing=useSharing()
 const root=ref<HTMLElement>()
 const editor=ref<InstanceType<typeof KanbanBoardEditor>>()
 const editors=shallowReactive(new Map<string,EditSession>())
@@ -326,6 +329,7 @@ onBeforeUnmount(()=>{mounted.abort();window.clearInterval(reminderTimer);window.
         <main class="board-main" id="boardMain" :data-background="allProjects?'default':board?.background||'default'">
           <header class="board-overview">
             <p id="boardDescription" :hidden="!allProjects&&!board?.description">{{ allProjects?t('Tasks from every project, grouped by list. Drag a card to move it to that list in its own project.'):board?.description }}</p>
+            <CopyToOurs v-if="!allProjects&&board" type="board" :id="board.id" :partner="sharing.state.partner" :copy="sharing.copy" :disabled="pending" />
             <span class="board-summary" id="boardSummary">{{ allProjects?t('{projects} projects · {cards} cards',{projects:doc.boards.length,cards:total}):t('{value0} lists · {value1} cards',{value0:lanes.length,value1:total}) }}</span>
           </header>
           <p v-if="error && !current" role="alert">{{ error }}</p>

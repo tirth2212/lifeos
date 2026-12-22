@@ -11,6 +11,7 @@ import NotesSticky from './knowledge/NotesSticky.vue'
 import NotesMindMap from './knowledge/NotesMindMap.vue'
 import NotesDrawings from './knowledge/NotesDrawings.vue'
 import NotesImages from './knowledge/NotesImages.vue'
+import { useSharing } from './useSharing'
 
 const props=defineProps<{active:boolean;params:Record<string,string>}>()
 const canvas=ref<HTMLElement>(), scene=ref<HTMLElement>(), links=ref<SVGSVGElement>(), tools=ref<HTMLElement>()
@@ -20,6 +21,7 @@ const featureDraft = reactive({mind:false,draw:false,images:false})
 const dropTarget=ref(false), space=ref(false), panning=ref(false)
 const size=ref({width:1,height:1})
 const failed=ref(false), dirty=ref(false), error=ref(''), conflicted=ref(false)
+const sharing=useSharing()
 const viewport=reactive<Viewport>({x:0,y:0,scale:1})
 const geometry=reactive<Record<string,Pick<Sticky,'x'|'y'|'w'|'h'>>>({})
 const dragDraft=reactive(new Set<string>())
@@ -120,6 +122,11 @@ function createNote() {
   const note=newSticky('','',{x,y},nextZ(),board.value.notes.length)
   board.value.notes.push(note);editing.value=note.id
   persist()
+}
+async function copyNote(id:string) {
+  if (dirty.value) return toastText(t('Still saving. Try again'),'error')
+  const problem=await sharing.copy('note',id)
+  toastText(t(problem || 'Copied to Ours'),problem ? 'error' : '')
 }
 function removeNote(id:string) {
   if (!board.value || conflicted.value || !confirm(t('Delete this note?'))) return
@@ -309,7 +316,8 @@ onBeforeUnmount(() => {
             @edit="editing=note.id" @exit="editing===note.id && (editing='')" @changed="persist"
             @draft="$event ? dragDraft.add(note.id) : dragDraft.delete(note.id)"
             @gesture="$event ? geometry[note.id]=$event : delete geometry[note.id]"
-            @connect="beginLink(note.id)" @target="connect(note.id)" @delete="removeNote(note.id)" />
+            @connect="beginLink(note.id)" @target="connect(note.id)" @delete="removeNote(note.id)"
+            :can-copy="!!sharing.state.partner" @copy="copyNote(note.id)" />
           <NotesImages ref="images" :images="board.images" :active="active" :mode="mode" :viewport="viewport" :canvas="canvas"
             :t="t" :space-to-pan="space" :next-z="nextZ" :size-remaining="sizeRemaining"
             @draft="featureDraft.images=$event" @toast="toastText" @changed="persist" @drop-target="dropTarget=$event" />

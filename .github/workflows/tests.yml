@@ -86,6 +86,11 @@ jobs:
           LIFEOS_TEST_DB_PASSWORD: fixture-only-password
         run: php tests/household_view_test.php 3308
 
+      - name: Run household copy tests
+        env:
+          LIFEOS_TEST_DB_PASSWORD: fixture-only-password
+        run: php tests/household_copy_test.php 3308
+
       - name: Run API tests
         run: php tests/api_test.php
 
