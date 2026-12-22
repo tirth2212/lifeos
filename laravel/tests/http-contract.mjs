@@ -392,9 +392,36 @@ assert.match((await request('/state.php', {...partnerAuth, ...ours})).data.data.
 const crowded = (await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:201})).data.link;
 const crowdedToken = (await request(crowded, {session:'other', json:false})).text.match(/name="_token" value="([^"]+)"/)?.[1];
 await request(crowded, {session:'other', method:'POST', json:false, want:409, body:new URLSearchParams({_token:crowdedToken})});
+// Each person's own API token: shown once, bound to them, and able to work in Ours only while they belong to it.
+const partnerPassword = 'partner-fixture-password';
+const tokenAct = (who, action, password, want = 200) => request('/api-token.php', {...who, method:'POST', want, body:{action, current_password:password}});
+const mint = async (who, password) => 'Bearer ' + (await tokenAct(who, 'create', password, 201)).data.token;
+assert.equal((await request('/api-token.php', partnerAuth)).data.token, null);
+await request('/api-token.php', {session:'anonymous', want:401});
+await request('/api-token.php', {...auth, ...ours, want:403});
+await tokenAct(partnerAuth, 'create', 'not-the-password', 403);
+await tokenAct({session:'partner'}, 'create', partnerPassword, 403);
+await tokenAct(partnerAuth, 'publish', partnerPassword, 400);
+const partnerBearer = await mint(partnerAuth, partnerPassword);
+assert.equal(typeof (await request('/api-token.php', partnerAuth)).data.token.created_at, 'number');
+assert.doesNotMatch((await request('/api/v1/notes', {token:partnerBearer})).text, /Recipe/, 'Mine is the token owner, not the first account');
+assert.match((await request('/api/v1/notes', {token:partnerBearer, ...ours})).text, /Recipe/);
+await request('/api/v1/goals', {token:partnerBearer, ...ours, method:'POST', want:201, body:{title:'token shared goal'}});
+assert.match((await request('/state.php', {...auth, ...ours})).data.data.edi_goals_v1, /token shared goal/);
+assert.doesNotMatch(String((await request('/state.php', partnerAuth)).data.data.edi_goals_v1 ?? ''), /token shared goal/);
+for (const forged of ['5', 'household', 'OURS']) await request('/api/v1/health', {token:partnerBearer, space:forged, want:403});
+await request('/api/v1/health', {token:'Bearer lifeos_' + '0'.repeat(64), want:401});
+await request('/api/v1/health', {token:bearer, ...ours});
 await request('/household.php', {...partnerAuth, ...ours, method:'POST', body:{action:'leave'}, want:403});
 assert.equal((await request('/household.php', {...partnerAuth, method:'POST', body:{action:'leave'}})).data.household, null);
 await request('/state.php', {...partnerAuth, ...ours, want:403});
+// Leaving closes Ours to the token at once; its owner keeps their own space until they replace or revoke it.
+await request('/api/v1/notes', {token:partnerBearer, ...ours, want:403});
+await request('/api/v1/notes', {token:partnerBearer});
+const replacedBearer = await mint(partnerAuth, partnerPassword);
+await request('/api/v1/health', {token:partnerBearer, want:401});
+await tokenAct(partnerAuth, 'revoke', partnerPassword);
+await request('/api/v1/health', {token:replacedBearer, want:401});
 assert.equal((await request('/state.php', {...auth, ...ours})).data.data.edi_todos_v1, sharedTodos);
 await request('/household.php', {...partnerAuth, method:'POST', body:{action:'leave'}, want:409});
 const alone = (await request('/household.php?view=us', auth)).data.us;
@@ -417,16 +444,21 @@ await request('/users.php', {...auth, method:'POST',
 await request('/state.php', {session:'other', want:401});
 await request('/users.php', {...auth, method:'POST',
     body:{action:'update',id:created.data.id,username,active:true,current_password:secret}});
-await login('other', username, password);
+const otherAgain = await login('other', username, password);
+const otherBearer = await mint({session:'other', csrf:otherAgain.csrf}, password);
+await request('/api/v1/health', {token:otherBearer});
 const replacement = 'replacement-test-password';
 await request('/users.php', {...auth, method:'POST',
     body:{action:'update',id:created.data.id,username,password:replacement,confirm_password:replacement,current_password:secret}});
+await request('/api/v1/health', {token:otherBearer, want:401});
 await request('/state.php', {session:'other', want:401});
 await request('/logout.php', {session:'owner', method:'POST', want:403});
+const ownerBearer = await mint(auth, secret);
 const updated = await request('/credentials.php', {...auth, method:'POST', body:{
     current_password:secret,new_username:owner+'-renamed',new_password:replacement,confirm_password:replacement,
 }});
 assert.notEqual(updated.data.csrf, auth.csrf);
+await request('/api/v1/health', {token:ownerBearer, want:401});
 await request('/logout.php', {...auth, method:'POST', want:403});
 await request('/logout.php', {...auth, csrf:updated.data.csrf, method:'POST'});
 await request('/state.php', {session:'owner', want:401});

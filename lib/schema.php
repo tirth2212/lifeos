@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const LIFE_OS_SCHEMA_VERSION = 7;
+const LIFE_OS_SCHEMA_VERSION = 8;
 
 function life_os_schema_version(PDO $db): int {
     try { return (int) $db->query('SELECT MAX(version) FROM schema_migrations')->fetchColumn(); }
@@ -23,7 +23,7 @@ function life_os_migrate(PDO $db): int {
         $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INT UNSIGNED PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
         $current = life_os_schema_version($db);
         $applied = 0;
-        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_household', 7 => 'life_os_schema_household_sharing'] as $version => $migration) {
+        foreach ([1 => 'life_os_schema_initial', 2 => 'life_os_schema_upgrade', 3 => 'life_os_schema_users', 4 => 'life_os_schema_mail', 5 => 'life_os_schema_notepad_history', 6 => 'life_os_schema_household', 7 => 'life_os_schema_household_sharing', 8 => 'life_os_schema_api_tokens'] as $version => $migration) {
             if ($version <= $current) continue;
             $migration($db);
             $db->prepare('INSERT INTO schema_migrations (version) VALUES (?)')->execute([$version]);
@@ -95,6 +95,16 @@ function life_os_schema_household_sharing(PDO $db): void
     foreach ($db->query("SELECT id FROM households WHERE share_key = ''")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $key->execute([bin2hex(random_bytes(16)), $id]);
     }
+}
+
+/** One API token per person; only the SHA-256 is stored. */
+function life_os_schema_api_tokens(PDO $db): void
+{
+    $db->exec('CREATE TABLE IF NOT EXISTS api_tokens (
+        user_id INT UNSIGNED PRIMARY KEY,
+        token_hash CHAR(64) NOT NULL UNIQUE,
+        created_at INT UNSIGNED NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
 }
 
 /** Existing Notepad documents gain their first account-scoped revision. */

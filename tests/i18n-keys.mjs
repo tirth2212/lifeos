@@ -19,6 +19,9 @@ export const EXTRA_KEYS = [
   // Copy to Ours: outcomes and server reasons.
   'Copied to Ours', "Couldn't copy. Retry", 'This is already in Ours.', 'Secret notes stay private. Turn off secret mode to copy it.',
   'That item no longer exists. Save it and try again.', 'You are not in a household.',
+  // API token: button labels, outcomes and server reasons.
+  'Create token', 'Replace token', 'Token ready.', 'Token revoked.', 'Token copied.',
+  'Could not copy. Select the token and copy it by hand.', 'Unable to manage the API token. Try again.',
   'Yearly', 'weeks', 'months', 'years', 'Recorded', 'Undid', 'Restored', 'Deleted',
   // App names used for the page title and mobile header.
   'Overview', 'Growth', 'Focus', 'Finance', 'Habittify', 'Kanban', 'Calendar', 'Goals', 'Notes', 'Notepad', 'Settings',
