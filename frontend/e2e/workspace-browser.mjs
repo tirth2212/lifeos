@@ -108,6 +108,8 @@ const server = createServer(async (req, res) => {
         }
         if (key === 'categories') return json(res,{categories:[]})
       }
+      // The assistant launcher only appears once an AI model is configured.
+      if (name === '/finance-analysis.php') return json(res,{csrf:fixtureCsrf, baseUrl:'https://ai.example.test/v1', model:'fixture-model'})
       if (name === '/time-logs.php') return json(res,{data:timeLog()})
       if (name === '/time-logs.php/start') {
         assert.equal(active, null)
