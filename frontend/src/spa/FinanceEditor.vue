@@ -6,7 +6,7 @@ import { categoryGlyph, CATEGORY_GLYPH_LABELS, CATEGORY_GLYPH_NAMES } from './fi
 import { ledgerSummary, type FinanceState } from './finance-ledger'
 import { formId, type FinanceDraft } from './finance-editor'
 
-const props = defineProps<{draft:FinanceDraft; state:FinanceState; currency:string; period:string; theme:string; today:string; saving:boolean; t:(value:string,args?:Record<string,string>)=>string}>()
+const props = defineProps<{draft:FinanceDraft; state:FinanceState; currency:string; period:string; theme:string; today:string; saving:boolean; members?:string[]; t:(value:string,args?:Record<string,string>)=>string}>()
 const emit = defineEmits<{close:[];save:[];remove:[];reset:[];theme:[value:string];file:[value:File];sheets:[values:string[]]}>()
 const prefix=computed(()=>formId(props.draft))
 const cards=computed(()=>ledgerSummary(props.state).cards.map(card=>({...card,icon:categoryGlyph(card.category)})))
@@ -68,6 +68,10 @@ onMounted(async()=>{await nextTick(); node.value?.querySelector<HTMLElement>('[d
           <input type="hidden" :id="prefix+'Category'" :value="draft.category">
           <FinanceCategoryPicker :id="prefix+'Category'" v-model="draft.category" :cards="cards" :currency="currency" />
           <label class="field-label" :for="prefix+'Desc'">{{ t('Description') }}</label><input :id="prefix+'Desc'" v-model="draft.description" :placeholder="t('Description (optional)')" autocomplete="off">
+          <template v-if="members?.length">
+            <label class="field-label" :for="prefix+'PaidBy'">{{ t('Paid by') }}</label>
+            <select :id="prefix+'PaidBy'" v-model="draft.paidBy"><option value="">{{ t('Not set') }}</option><option v-for="name in members" :key="name" :value="name">{{ name }}</option></select>
+          </template>
         </div>
         <label v-if="draft.kind==='category'" class="budget-unlimited-choice"><input :id="prefix+'Unlimited'" v-model="draft.unlimited" type="checkbox"><span>{{ t('Unlimited budget') }}<small>{{ t('Track spending without a limit or over-budget alerts.') }}</small></span></label>
       </div>

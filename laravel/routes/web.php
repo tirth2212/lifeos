@@ -11,6 +11,7 @@ use LifeOS\Http\Controllers\HabitsController;
 use LifeOS\Http\Controllers\HouseholdController;
 use LifeOS\Http\Controllers\JoinController;
 use LifeOS\Http\Controllers\KanbanController;
+use LifeOS\Http\Controllers\FinanceAnalysisController;
 use LifeOS\Http\Controllers\MailController;
 use LifeOS\Http\Controllers\NotepadHistoryController;
 use LifeOS\Http\Controllers\ObligationsController;
@@ -41,6 +42,7 @@ Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::any('/habittify/api.php', HabitsController::class);
     Route::any('/household.php', HouseholdController::class);
     Route::any('/kanban.php', KanbanController::class);
+    Route::any('/finance-analysis.php', FinanceAnalysisController::class);
     Route::any('/mail.php', MailController::class);
     Route::any('/notepad-history.php', NotepadHistoryController::class);
     Route::any('/users.php', UsersController::class);

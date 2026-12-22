@@ -11,6 +11,7 @@ import { categoryGlyph } from './finance-icons'
 import { financeToday, useFinanceStorage, workspaceFinanceTimezone, type FinanceStamp } from './useFinanceStorage'
 import { exportWorkbook, foldSpreadsheet, importPeriod, workbookTools, type Workbook } from './finance-workbook'
 import type { EditorKind, FinanceDraft } from './finance-editor'
+import { useHouseholdMembers } from './useHouseholdMembers'
 
 const props=defineProps<{active:boolean;params:Record<string,string>}>()
 type RowKind='expense'|'income'
@@ -39,6 +40,7 @@ function notify(value:string,kind:'success'|'error'='success') {
   clearTimeout(timer)
   timer=window.setTimeout(()=>{notice.value=''},5000)
 }
+const household=useHouseholdMembers()
 const storage=useFinanceStorage(()=>props.active,ledger.publish,notify)
 const {ready, loadError, saving} = storage
 const errorMessage=(error:unknown)=>error instanceof Error ? error.message : String(error)
@@ -48,7 +50,7 @@ const cancel=()=>{draft.value=undefined;workbook.value=undefined}
 function displayEditor(kind:EditorKind,id?:string) {
   if (!ready.value||saving.value) return
   const {state,period}=snapshot.value
-  const model:FinanceDraft={kind,id,base:storage.stamp(period),name:'',amount:'',date:financeToday(),category:'',description:'',icon:'tag',unlimited:false,error:'',reading:false,fileName:'',sheets:[]}
+  const model:FinanceDraft={kind,id,base:storage.stamp(period),name:'',amount:'',date:financeToday(),category:'',description:'',icon:'tag',unlimited:false,error:'',reading:false,fileName:'',sheets:[],paidBy:id?'':household.you}
   try {
     if(id&&kind==='income') {
       const linked=linkedPayment(ledgerPayments(model.base.obligations.value),period,id,'income')
@@ -61,7 +63,7 @@ function displayEditor(kind:EditorKind,id?:string) {
       if(blockLinked(model.base,id,kind))return
       const row=state.expenses.find(entry=>recordId(entry.id)===id)
       if(!row)return
-      model.category=row.categoryId;model.amount=row.amount;model.description=row.desc||'';model.date=row.dateISO||model.date
+      model.category=row.categoryId;model.amount=row.amount;model.description=row.desc||'';model.date=row.dateISO||model.date;model.paidBy=row.paidBy||''
     }
     if(id&&kind==='category') {
       const row=state.categories.find(entry=>recordId(entry.id)===id)
@@ -160,7 +162,7 @@ async function saveEditor() {
         else state.incomes[index]={...state.incomes[index],...fields,name}
       }else{
         if(!state.categories.some(entry=>entry.id===item.category))throw new Error('Select a category.')
-        const value={...fields,categoryId:item.category,desc:item.description.trim(),date:new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+        const value={...fields,categoryId:item.category,desc:item.description.trim(),paidBy:item.paidBy||undefined,date:new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}
         const index=state.expenses.findIndex(entry=>recordId(entry.id)===target)
         if(id&&index<0)throw new Error('Expense not found.')
         if(index<0)state.expenses.push(value);else state.expenses[index]={...state.expenses[index],...value}
@@ -305,7 +307,7 @@ onBeforeUnmount(()=>{monitor.disconnect();style?.remove();clearTimeout(timer)})
     <FinanceView v-if="snapshot.period" v-show="ready" :active="active && ready" :ready="ready" :saving="saving" :message="notice" :message-kind="noticeKind" :print-meta="printMeta" :highlighted="highlighted">
       <template #obligations><FinanceObligations ref="obligations" :active="active" :params="params" @view-ledger="viewLedger" /></template>
     </FinanceView>
-    <FinanceEditor v-if="draft" :key="draft.kind+'-'+draft.id" :draft="draft" :saving="saving" :state="snapshot.state" :currency="snapshot.currency" :period="snapshot.period" :today="financeToday()" :theme="theme" :t="t" @close="cancel" @save="saveEditor" @remove="removeEdited" @reset="reset" @theme="setTheme" @file="openWorkbook" @sheets="submitSheets" />
+    <FinanceEditor v-if="draft" :key="draft.kind+'-'+draft.id" :draft="draft" :members="household.names":saving="saving" :state="snapshot.state" :currency="snapshot.currency" :period="snapshot.period" :today="financeToday()" :theme="theme" :t="t" @close="cancel" @save="saveEditor" @remove="removeEdited" @reset="reset" @theme="setTheme" @file="openWorkbook" @sheets="submitSheets" />
   </div>
 </template>
 <style>
