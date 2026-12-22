@@ -47,6 +47,14 @@ try {
   await login.getByRole('button',{name:'Sign in',exact:true}).click()
   await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('test') === 'vue-login')
   await page.locator('html[data-lifeos-renderer="vue"] #dashboard .dash-score').waitFor()
+  // The assistant launcher only appears once an AI model is configured. Saving settings calls no provider.
+  await page.evaluate(async () => {
+    const {csrf} = await (await fetch('/finance-analysis.php')).json()
+    const saved = await fetch('/finance-analysis.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
+      body:JSON.stringify({action:'save',baseUrl:'https://ai.example.test/v1',key:'fixture-only-key',model:'fixture-model'})})
+    if (!saved.ok) throw new Error('AI settings were not saved')
+  })
+  await page.reload()
   await page.locator('[data-lifeos-chat="vue"] .ac-launch').waitFor()
   await page.locator('nav a[href="#todo"]').click()
   const todo = page.locator('.lifeos-spa-todo')
