@@ -1,7 +1,7 @@
 import { shallowRef, type InjectionKey } from 'vue'
 
 export type Income = { id:string; name:string; amount:number; dateISO?:string; date?:string }
-export type Expense = { id:string; categoryId:string; desc?:string; amount:number; dateISO?:string; date?:string }
+export type Expense = { id:string; categoryId:string; desc?:string; amount:number; dateISO?:string; date?:string; paidBy?:string }
 export type Category = { id:string; label:string; icon?:string; target:number; unlimited?:boolean }
 export type FinanceState = { incomes:Income[]; expenses:Expense[]; categories:Category[]; calendarPeriod?: PersianMonth & {calendar:'persian'} }
 export type PersianMonth = {year:number; month:number}

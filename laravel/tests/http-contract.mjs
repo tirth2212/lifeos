@@ -332,7 +332,7 @@ assert.equal((await request('/household.php', partnerAuth)).data.household.membe
 await request('/users.php', {session:'partner', want:403});
 assert((await request('/users.php', auth)).data.users.every(user => !user.username.startsWith('household-')));
 const ours = {space:'ours'};
-const sharedTodos = JSON.stringify({tasks:[{id:'shared-1', title:'ours task'}]});
+const sharedTodos = JSON.stringify({tasks:[{id:'shared-1', title:'ours task', due:'2026-01-05'}]});
 await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'edi_todos_v1', value:sharedTodos, revision:null}});
 assert.equal((await request('/state.php', {...partnerAuth, ...ours})).data.data.edi_todos_v1, sharedTodos);
 assert.equal((await request('/state.php', partnerAuth)).data.data.edi_todos_v1, undefined);
@@ -351,7 +351,13 @@ assert.equal(partnerInOurs.revisions.edi_language_v1, undefined);
 assert.equal(partnerInOurs.data.edi_calendar_v1, undefined);
 assert.equal(partnerInOurs.data.edi_todos_v1, sharedTodos);
 await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'legacy_backup_' + 'a'.repeat(32), value:'x', revision:null}, want:400});
-for (const path of ['/mail.php?view=settings', '/credentials.php', '/users.php', '/household.php', '/time-logs.php', '/notepad-history.php', '/weather.php']) {
+// The joint ledger lives in Ours with its "paid by" tag; neither personal ledger sees it.
+const jointLedger = JSON.stringify({Current:{incomes:[], expenses:[{id:'joint-1', categoryId:'food', amount:10, paidBy:'partner-fixture'}], categories:[{id:'food', label:'Food', target:100}]}});
+const ledgerRevision = (await request('/state.php', {...auth, ...ours})).data.revisions.daramd_periods_v1 ?? null;
+await request('/state.php', {...auth, ...ours, method:'PUT', body:{key:'daramd_periods_v1', value:jointLedger, revision:ledgerRevision}});
+assert.equal((await request('/state.php', {...partnerAuth, ...ours})).data.data.daramd_periods_v1, jointLedger);
+for (const who of [auth, partnerAuth]) assert(!String((await request('/state.php', who)).data.data.daramd_periods_v1 ?? '').includes('joint-1'));
+for (const path of ['/mail.php?view=settings', '/credentials.php', '/users.php', '/household.php', '/finance-analysis.php','/time-logs.php', '/notepad-history.php', '/weather.php']) {
     await request(path, {...auth, ...ours, want:403});
 }
 for (const forged of ['5', 'OURS', 'household', 'ours;', 'ours,mine']) await request('/state.php', {...auth, space:forged, want:403});
@@ -369,7 +375,7 @@ await act(partnerAuth, {action:'score', score:64});
 const us = (await request('/household.php?view=us', auth)).data.us;
 assert.equal(us.state, 'together');
 assert.equal(us.partner, 'partner-fixture');
-assert(us.list.some(item => item.title === 'ours task'));
+assert(us.list.some(item => item.title === 'ours task' && item.due === '2026-01-05'), 'The Ours calendar gets shared dates from here');
 assert.equal(us.scores.find(item => item.username === 'partner-fixture').score, 64);
 assert.equal((await request('/household.php?view=us', {session:'other'})).data.us.state, 'none');
 

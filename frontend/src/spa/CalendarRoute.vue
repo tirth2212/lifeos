@@ -2,12 +2,13 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import CalendarEvent from './CalendarEvent.vue'
 import 'virtual:lifeosScoped-calendar.css'
+import { SHARED_CALENDAR_ID, sharedEvents, type SharedEvent } from './calendar-shared'
 
 const props = defineProps<{ active: boolean; params: Record<string,string> }>()
 type Card = { id: string; title?: string; dueDate?: string; dueTime?: string; completed?: boolean }
 type Board = { id: string; name: string; columns?: { name: string; cards: Card[] }[] }
 type Occurrence = { id: string; skipped?: boolean; direction: string; paymentIssue?: boolean; status: string; title: string; count: number; index: number; amount: number; date: string }
-type Event = { id: string; boardId: string; boardName: string; columnName: string; title: string; date: string; time: string; completed: boolean; color: string; source?: 'finance' }
+type Event = { id: string; boardId: string; boardName: string; columnName: string; title: string; date: string; time: string; completed: boolean; color: string; source?: 'finance' | SharedEvent['source']; target?: SharedEvent['target'] }
 const browser = window as unknown as {
   appStorageReady: Promise<unknown>
   appStorage: { getItem(key: string): string | null }
@@ -56,6 +57,9 @@ const selectedDay = ref(today.value)
 const kanban = ref<Board[]>([])
 const dues = ref<Event[]>([])
 const hasPlans = ref(false)
+const shared = ref<SharedEvent[]>([])
+const sharedError = ref('')
+const inOurs = (window as unknown as { lifeOsSpace?: { current(): string } }).lifeOsSpace?.current() === 'ours'
 const included = ref(new Map<string,boolean>())
 const includeCompleted = ref(true)
 const view = ref(matchMedia('(max-width: 800px)').matches ? 'schedule' : 'month')
@@ -70,7 +74,9 @@ const query = computed(() => search.value.trim().toLocaleLowerCase())
 const schedule = computed(() => view.value === 'schedule' || !!query.value || overdueOnly.value || dayOnly.value)
 const first = computed(() => addDays(month.value, -month.value.getUTCDay()))
 const monthName = computed(() => displayDate(month.value, {month: 'long', year: 'numeric'}))
-const boards = computed(() => hasPlans.value ? [...kanban.value, {id:financeId, name:t('Financial commitments')}] : kanban.value)
+const boards = computed(() => [...kanban.value,
+  ...(hasPlans.value ? [{id:financeId, name:t('Financial commitments')}] : []),
+  ...(shared.value.length ? [{id:SHARED_CALENDAR_ID, name:t('Shared with your partner')}] : [])])
 const eventData = computed(() => {
   const events: Event[] = []
   let undated = 0
@@ -80,7 +86,7 @@ const eventData = computed(() => {
     events.push({id:card.id, boardId:board.id, boardName:board.name, columnName:column.name, title:card.title || t('Untitled card'), date:card.dueDate, time,
       completed:!!card.completed || /^(done|complete|completed)$/i.test(column.name.trim()), color:color(board.id)})
   }
-  events.push(...dues.value)
+  events.push(...dues.value, ...shared.value)
   events.sort((a,b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')) || a.title.localeCompare(b.title))
   return { events, undated }
 })
@@ -104,7 +110,7 @@ const days = computed(() => Array.from({length:42}, (_, index) => {
 }))
 const scheduleDays = computed(() => Array.from(group(filtered.value.filter(e => overdueOnly.value ? isOverdue(e) : dayOnly.value ? e.date === selectedDay.value : true)), ([key, events]) => ({key, date:dates.utcDate(key), events})))
 const agenda = computed(() => byDate.value.get(selectedDay.value) || [])
-const status = computed(() => error.value || financeError.value || (loading.value ? t('Loading your board tasks…') :
+const status = computed(() => error.value || financeError.value || sharedError.value ||(loading.value ? t('Loading your board tasks…') :
   (!schedule.value && !filtered.value.some(e => e.date >= iso(month.value) && e.date < iso(shiftMonth(month.value,1))) ?
     t('No items due this month. Choose another month or add a Kanban date or Finance payment plan.') : '')))
 const heading = computed(() => overdueOnly.value ? t('Overdue items') : query.value ? t('Search results') :
@@ -123,6 +129,7 @@ function eventProps(event: Event, kind: 'day-task' | 'calendar-event' | 'schedul
 const eventKey = (e: Event) => JSON.stringify([e.boardId,e.id,e.date])
 function openEvent(event: Event) {
   if (event.source === 'finance') browser.lifeOsSpa?.navigate('finance',{payment:event.id,due:event.date})
+  else if (event.target) browser.lifeOsSpa?.navigate(event.target,{})
   else browser.lifeOsSpa?.navigate('kanban',{board:event.boardId,card:event.id})
 }
 function selectDay(date: Date, showSchedule = false) {
@@ -183,6 +190,7 @@ async function refresh() {
   const options = {cache:'no-store',redirect:'error',signal:request.signal} as const
   refreshing.value = true
   const current = () => !gone && refreshToken === token && props.active
+  void refreshShared(request.signal, current)
   try {
     const [board, finance] = await Promise.allSettled([
       fetch('/state.php', {...options,headers:{Accept:'application/json'}}),
@@ -206,6 +214,20 @@ async function refresh() {
     readBoards(data[key]); lastStorageRaw = browser.appStorage.getItem(key); error.value = ''; tick()
   } catch (problem) { if (current()) error.value = problem instanceof Error ? problem.message : t('Unable to load board tasks.') }
   finally { if (current()) { loading.value = false; refreshing.value = false } }
+}
+// The other person's dates come only from the Us overview, which returns what they chose to share.
+async function refreshShared(signal: AbortSignal, current: () => boolean) {
+  if (!inOurs) return
+  try {
+    const response = await fetch('/household.php?view=us', {headers:{Accept:'application/json'},cache:'no-store',redirect:'error',signal})
+    if (!response.ok) throw Error()
+    const {us} = await response.json()
+    if (!current()) return
+    shared.value = sharedEvents(us, t); sharedError.value = ''
+  } catch {
+    if (!current()) return
+    shared.value = []; sharedError.value = t('Shared dates unavailable. Refresh to retry.')
+  }
 }
 function deactivate() { ++refreshToken; request?.abort(); clearTimeout(refreshTimer); refreshing.value = false }
 function onStorage() {

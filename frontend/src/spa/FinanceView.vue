@@ -38,6 +38,7 @@ const { t, number, date } = (window as unknown as { lifeOsI18n: {
   t:(value:string, args?:Record<string,string>)=>string; number:(value:number)=>string; date:(value:Date, options:Intl.DateTimeFormatOptions)=>string
 } }).lifeOsI18n
 const fmt = (value: number) => number(Math.abs(value))
+const shared = (window as unknown as { lifeOsSpace?: { current(): string } }).lifeOsSpace?.current() === 'ours'
 function dateLabel(entry: Expense | Income) {
   const iso = entry.dateISO || ''
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
@@ -96,7 +97,7 @@ onBeforeUnmount(() => lifetime.abort())
       <!-- ═══ HEADER ═══ -->
       <header class="page-heading">
         <div class="page-heading-copy">
-          <p class="eyebrow" data-i18n="Private ledger">Private ledger</p>
+          <p class="eyebrow">{{ t(shared ? 'Shared ledger' : 'Private ledger') }}</p>
           <h1>Finance</h1>
           <p class="page-sub">
             <span data-i18n="Income, spending and budgets in one place. Values in">Income, spending and budgets in one place. Values in</span>
@@ -231,7 +232,7 @@ onBeforeUnmount(() => lifetime.abort())
               <tbody id="txBody">
                 <tr v-for="row in summary.expenses" :key="row.id" class="fade-in" :class="{'ob-expense-highlight': highlighted?.kind==='expense'&&highlighted?.period===snapshot.period&&highlighted?.id===String(row.id)}" :data-expense-id="row.id" @click="showMenu($event,'expense',row.id)">
                   <td><span class="tx-cat"><FinanceIcon v-if="summary.byCategory.has(row.categoryId)" :glyph="icon(summary.byCategory.get(row.categoryId)?.category)" :size="13" /><span class="tx-cat-name">{{ summary.byCategory.get(row.categoryId)?.name || row.categoryId }}</span></span></td>
-                  <td><span class="tx-desc" dir="auto">{{ row.desc || '—' }}</span></td><td><span class="tx-date">{{ dateLabel(row) }}</span></td><td class="num-col"><span class="tx-amount num">{{ fmt(row.amount) }}</span></td>
+                  <td><span class="tx-desc" dir="auto">{{ row.desc || '—' }}</span><small v-if="row.paidBy" class="paid-by">{{ t('Paid by {name}', { name: row.paidBy }) }}</small></td><td><span class="tx-date">{{ dateLabel(row) }}</span></td><td class="num-col"><span class="tx-amount num">{{ fmt(row.amount) }}</span></td>
                   <td><button type="button" class="row-menu expense-menu-button" :aria-label="t('Expense actions')" @click.stop="showMenu($event,'expense',row.id)">⋯</button></td>
                 </tr>
                 <tr v-if="!summary.expenses.length"><td colspan="5" style="padding:0;border:0"><FinanceEmpty glyph="receipt" :title="t('No expenses logged yet')" :hint="t('Add your first expense and it will appear here.')" /></td></tr>
@@ -304,6 +305,7 @@ onBeforeUnmount(() => lifetime.abort())
 
 <style>
 .lifeos-spa-finance .ledger-content{display:contents}
+.lifeos-spa-finance .paid-by{display:block;color:var(--muted)}
 .lifeos-spa-finance .finance-tabs{display:flex;gap:6px;margin-block:16px;border-bottom:1px solid var(--ink-line)}
 .lifeos-spa-finance .finance-tabs button{background:none;color:var(--muted);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer;border:0;border-bottom:3px solid transparent}
 .lifeos-spa-finance .finance-tabs button[aria-pressed=true]{color:var(--jade-text);border-color:currentColor}

@@ -2005,5 +2005,11 @@
   "of spending": "از هزینه‌ها",
   "Over limit": "بیش از سقف",
   "Financial report": "گزارش مالی",
-  "vs": "در مقایسه با"
+  "vs": "در مقایسه با",
+  "Paid by": "پرداخت‌کننده",
+  "Paid by {name}": "پرداخت‌شده توسط {name}",
+  "Not set": "مشخص نشده",
+  "Shared ledger": "دفتر مشترک",
+  "Shared list": "فهرست مشترک",
+  "Shared dates unavailable. Refresh to retry.": "تاریخ‌های مشترک در دسترس نیست. برای تلاش دوباره تازه‌سازی کنید."
 }
