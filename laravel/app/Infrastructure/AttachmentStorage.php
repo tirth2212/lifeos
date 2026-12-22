@@ -36,6 +36,15 @@ final class AttachmentStorage
         chmod($path, 0640);
     }
 
+    public function copy(string $from, string $to): void
+    {
+        $target = $this->path($to);
+        if (! copy($this->path($from), $target)) {
+            throw new RuntimeException('Cannot copy attachment.');
+        }
+        chmod($target, 0640);
+    }
+
     public function remove(string $id): void
     {
         $path = $this->path($id);

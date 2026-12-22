@@ -366,6 +366,16 @@ assert(us.list.some(item => item.title === 'ours task'));
 assert.equal(us.scores.find(item => item.username === 'partner-fixture').score, 64);
 assert.equal((await request('/household.php?view=us', {session:'other'})).data.us.state, 'none');
 
+// Copying into Ours: the original stays, the partner sees the copy.
+const own = (await request('/state.php', auth)).data;
+await request('/state.php', {...auth, method:'PUT', body:{key:'edi_notes_v1', value:JSON.stringify({notes:[{id:'copy-me', title:'Recipe', body:'soup', secret:false}], connections:[]}), revision:own.revisions.edi_notes_v1 ?? null}});
+await act(auth, {action:'copy', type:'note', id:'copy-me'}, 201);
+await act(auth, {action:'copy', type:'note', id:'copy-me'}, 409);
+await act(auth, {action:'copy', type:'note', id:7}, 400);
+await act(auth, {action:'copy', type:'mail', id:'copy-me'}, 400);
+await act(partnerAuth, {action:'copy', type:'note', id:'copy-me'}, 404);
+assert.match((await request('/state.php', {...partnerAuth, ...ours})).data.data.edi_notes_v1, /Recipe/);
+
 const crowded = (await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:201})).data.link;
 const crowdedToken = (await request(crowded, {session:'other', json:false})).text.match(/name="_token" value="([^"]+)"/)?.[1];
 await request(crowded, {session:'other', method:'POST', json:false, want:409, body:new URLSearchParams({_token:crowdedToken})});

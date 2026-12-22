@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, reactive } from 'vue'
 
-type Member = { username: string; is_you: boolean }
+export type CopyType = 'note' | 'page' | 'board'
+type Member ={ username: string; is_you: boolean }
 type Summary = { household?: { members?: Member[]; share_key?: string; shared_habits?: number[] } | null; csrf?: string }
 
 /**
@@ -49,7 +50,22 @@ export function useSharing() {
     } finally { state.busy = false }
   }
 
+  /** Puts a copy of a saved item into Ours. Answers with the reason when it could not. */
+  async function copy(type: CopyType, id: string): Promise<string> {
+    const failed = "Couldn't copy. Retry"
+    try {
+      const response = await fetch('/household.php', {
+        method: 'POST', redirect: 'error', signal: life.signal,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ action: 'copy', type, id }),
+      })
+      if (response.ok) return ''
+      const data = await response.json() as { error?: string }
+      return data.error || failed
+    } catch { return failed }
+  }
+
   onMounted(load)
   onBeforeUnmount(() => life.abort())
-  return { state, load, shareHabit }
+  return { state, load, shareHabit, copy }
 }
