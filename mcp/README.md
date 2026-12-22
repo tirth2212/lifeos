@@ -19,7 +19,7 @@ LIFEOS_API_TOKEN=replace-with-your-dedicated-random-token
 LIFEOS_MCP_TIMEOUT_MS=10000
 ```
 
-Use the same dedicated token configured in PHP (at least 32 characters; generate 32 random bytes). Install the API first. Remote origins require verified HTTPS; HTTP is permitted only for localhost/127.0.0.1/::1 development. URL credentials, query strings and subpaths are rejected. Redirects are rejected to prevent forwarding credentials. Timeout covers response parsing and must be 100–120000 ms. Stdout contains only protocol messages; startup/errors do not log tokens or upstream response bodies.
+Set `LIFEOS_API_TOKEN` to your own token from LifeOS under Settings → My account → API token. It is shown once, acts as you only, and stops working when you replace or revoke it or change your password. The server-wide token configured in PHP (at least 32 random characters) still works and acts as the configured account. Install the API first. Remote origins require verified HTTPS; HTTP is permitted only for localhost/127.0.0.1/::1 development. URL credentials, query strings and subpaths are rejected. Redirects are rejected to prevent forwarding credentials. Timeout covers response parsing and must be 100–120000 ms. Stdout contains only protocol messages; startup/errors do not log tokens or upstream response bodies.
 
 npm start loads .env from mcp. Clients that launch node src/index.js directly must supply environment values. Do not commit real client configs or tokens.
 
@@ -75,6 +75,8 @@ LIFEOS_MCP_TIMEOUT_MS = "10000"
 Use actual absolute paths. No client configuration is installed automatically. This implementation is stdio only; clients requiring a remote MCP URL need a separate authenticated transport bridge/server. /api/v1 is not an MCP transport URL.
 
 ## Tools
+
+Every tool takes an optional `space`: `mine` (default, the token owner's private workspace) or `ours` (the household's shared space). `ours` is refused unless the token owner is in a household right now, and secret notes are never served from it.
 
 | Domain | Tools |
 | --- | --- |

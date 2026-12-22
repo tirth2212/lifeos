@@ -33,8 +33,25 @@ const secretQuery = args => ({ include_secret: args.include_secret ? '1' : undef
 const splitTask = ({ id: taskId, source, goal_id, board_id, ...body }) => ({ taskId, body, query: { source, goal_id, board_id } });
 const splitNote = ({ id: noteId, include_secret, ...body }) => ({ noteId, body, query: secretQuery({ include_secret }) });
 
+const spaceName = z.enum(['mine', 'ours']).optional().describe('Whose data: "mine" (default) is the token owner; "ours" is the household\'s shared space. Use "ours" only when asked about shared or couple data.');
+
+/** Every tool takes an optional space; it picks the request header and never reaches the query or body. */
 export function toolDefinitions(client) {
-  const call = (method, path, options) => client.request(method, path, options);
+  const mine = definitionsFor((method, path, options) => client.request(method, path, options));
+  const ours = definitionsFor((method, path, options) => client.request(method, path, { ...options, space: 'ours' }));
+  return mine.map((definition, index) => ({
+    ...definition,
+    schema: withSpace(definition.schema),
+    execute: ({ space, ...args }) => (space === 'ours' ? ours : mine)[index].execute(args),
+  }));
+}
+
+// A refined schema keeps its cross-field checks; only the object underneath gains the field.
+const withSpace = schema => schema instanceof z.ZodEffects
+  ? new z.ZodEffects({ ...schema._def, schema: schema.innerType().extend({ space: spaceName }) })
+  : schema.extend({ space: spaceName });
+
+function definitionsFor(call) {
   const definitions = [];
   const add = (name, description, schema, execute, readOnly = false, destructive = false, idempotent = readOnly) => definitions.push({ name, description, schema, execute, annotations: { readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: false } });
   // One read tool instead of a list/get pair per domain, so models pick between fewer near-duplicate tools.
@@ -58,7 +75,7 @@ export function toolDefinitions(client) {
   const querySchema = object({ type: z.enum(Object.keys(queries)).describe('What to read. finance_summary, expenses and incomes take an optional period name (omit for the active period).'), id: id.optional().describe('Required for goal, task and note.'), ...taskScope, column_id: id.optional(), q: boundedText(500).optional().describe('Search titles, descriptions, or individual custom-field values.'), period, include_secret: includeSecret }).superRefine((a, ctx) => {
     const { id: needsId, params = [] } = queries[a.type];
     if (needsId && a.id === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['id'], message: `type "${a.type}" requires id.` });
-    const extra = Object.keys(a).filter(key => key !== 'type' && a[key] !== undefined && !(key === 'id' && needsId) && !params.includes(key));
+    const extra = Object.keys(a).filter(key => key !== 'type' && key !== 'space' && a[key] !== undefined && !(key === 'id' && needsId) && !params.includes(key));
     if (extra.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `type "${a.type}" does not accept ${extra.join(', ')}. It accepts ${[needsId && 'id', ...params].filter(Boolean).join(', ') || 'no other parameters'}.` });
   });
   add('lifeos_query', 'Read LifeOS data. notepad_documents lists Notepad documents; notepad_document reads one by id (Markdown or HTML). Other types: dashboard (compact context: goals, due tasks, habits, finance, recent non-secret notes; today, timezone and calendar reflect the account settings), goals (SMART goals with measures and checklist tasks), goal (one goal by id), tasks (goal checklist tasks and Kanban cards; optional source/goal_id/board_id/column_id filters, plus q for text search), task (one task by id; optional source and container IDs resolve ambiguous IDs), habits (active habits), today_habits (today’s habits and completion status), finance_summary (income, expenses, balance and budget totals in the display currency), expenses (expenses in a period; dates keep the UI month/day format), incomes (income streams in a period), notes (secret notes hidden unless include_secret and enabled on the server), note (one visible note by id; hidden secret IDs return not found).', querySchema, a => queries[a.type].run(a), true);

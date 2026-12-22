@@ -48,6 +48,8 @@ function api_dispatch(PDO $db, string $method, string $path, array $body = [], a
 
 function api_dispatch_workspace(StateStore $store, PDO $db, string $method, string $resource, ?string $id, string $action, array $body, array $query, array $config): array
 {
+    // In the shared space secrets are refused, whatever the server allows for a person's own notes.
+    if (life_os_person_id() !== life_os_user_id()) $config = ['api_allow_secret_notes' => false] + $config;
     if ($resource === 'dashboard' && $id === null) { api_method(['GET'], $method); return [api_dashboard($store, $db), 200]; }
     $status = $method === 'POST' && $action === '' && !in_array($resource, ['habits'], true) ? 201 : 200;
     if ($resource === 'goals' && $action === '') return [goals_api($store, $method, $id, $body, $db), $status];

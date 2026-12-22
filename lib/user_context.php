@@ -15,7 +15,7 @@ function life_os_user_id(): int
 
 /**
  * The signed-in person. It differs from life_os_user_id() only in a household's shared space, where the acting
- * account is the hidden household row. Bearer tokens and scripts have no separate person.
+ * account is the hidden household row. Scripts have no separate person.
  */
 function life_os_person_id(): int
 {

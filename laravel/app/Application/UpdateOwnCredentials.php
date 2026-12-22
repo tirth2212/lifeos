@@ -36,6 +36,11 @@ final class UpdateOwnCredentials
             }
             $update = $db->prepare('UPDATE app_users SET username = ?, password_hash = ? WHERE id = ?');
             $update->execute([$newUsername, $hash, $id]);
+            // A new password also ends the API token, so changing it really does cut off access.
+            if ($newPassword !== '') {
+                require_once dirname(__DIR__, 3).'/lib/api_token.php';
+                api_user_token_revoke($db, $id);
+            }
             $db->commit();
 
             return ['id' => $id, 'username' => $newUsername, 'password_hash' => $hash];

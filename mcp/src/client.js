@@ -22,7 +22,7 @@ export function createClient({ baseUrl = process.env.LIFEOS_BASE_URL, token = pr
   };
 
   return {
-    async request(method, path, { body, query } = {}) {
+    async request(method, path, { body, query, space } = {}) {
       if (!/^\/(dashboard|goals|tasks|habits|finance|notes|notepad)(\/|$)/.test(path)) throw new LifeOsError('invalid_path', 'Unsupported API path.');
       const url = new URL('/api/v1' + path, base);
       for (const [key, value] of Object.entries(query || {})) if (value !== undefined) url.searchParams.set(key, String(value));
@@ -34,7 +34,7 @@ export function createClient({ baseUrl = process.env.LIFEOS_BASE_URL, token = pr
       const perform = async () => {
         const response = await fetchImpl(url, {
           method, redirect: 'error', signal: controller.signal,
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(space === 'ours' ? { 'X-Space': 'ours' } : {}),...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
           ...(body !== undefined ? { body: JSON.stringify(body) } : {})
         });
         // Never echo a non-JSON proxy/login response into the AI context.

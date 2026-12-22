@@ -111,6 +111,11 @@ final class UsersController extends BrowserEndpoint
                 $hash = $password === '' ? $target['password_hash'] : password_hash($password, PASSWORD_DEFAULT);
                 $query = $db->prepare('UPDATE app_users SET username = ?, password_hash = ?, role = ?, active = ? WHERE id = ?');
                 $query->execute([$name, $hash, $role, (int) $active, $id]);
+                // A reset password or a disabled account also ends its API token.
+                if ($password !== '' || ! $active) {
+                    require_once dirname(__DIR__, 4).'/lib/api_token.php';
+                    api_user_token_revoke($db, $id);
+                }
             }
             $db->commit();
 

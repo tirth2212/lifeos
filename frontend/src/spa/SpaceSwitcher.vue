@@ -39,5 +39,7 @@ onBeforeUnmount(() => life.abort())
 .space-switcher button{flex:1;padding:7px 10px;border-radius:6px;font-size:12px;color:var(--text-secondary);cursor:pointer}
 .space-switcher button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
 .space-note{margin:6px 2px 0;font-size:11px;color:var(--accent)}
+/* A phone's top bar has no room for the switcher next to the other controls, so it takes its own row. */
+@media(max-width:520px){header.os-nav{flex-wrap:wrap;height:auto}header.os-nav .space-switcher-wrap{order:1;flex-basis:100%}.space-switcher button{min-height:44px}}
 html[data-space=ours] body::before{content:'';position:fixed;inset:0 0 auto 0;height:3px;background:var(--accent);z-index:1000;pointer-events:none}
 </style>

@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use LifeOS\Http\Controllers\ApiController;
+use LifeOS\Http\Controllers\ApiTokenController;
 use LifeOS\Http\Controllers\AssistantChatController;
 use LifeOS\Http\Controllers\AssetController;
 use LifeOS\Http\Controllers\AttachmentsController;
@@ -36,6 +37,7 @@ Route::middleware(BrowserAccount::class)->group(function (): void {
     Route::get('/time-logs.php', TimeLogsController::class);
     Route::post('/time-logs.php/{action}', TimeLogsController::class)->whereIn('action', ['start', 'switch', 'stop']);
     Route::match(['PATCH', 'DELETE'], '/time-logs.php/{entry}', TimeLogsController::class)->whereUuid('entry');
+    Route::any('/api-token.php', ApiTokenController::class);
     Route::any('/attachments.php', AttachmentsController::class);
     Route::any('/credentials.php', CredentialsController::class);
     Route::any('/finance-obligations.php', ObligationsController::class);

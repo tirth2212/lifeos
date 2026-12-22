@@ -64,6 +64,17 @@ Leaving removes access at once, revokes that person's unused invite links, and m
 Rollback for version 6 is restoring the `mysqldump` taken before upgrading (older code must not run on this schema).
 Tests: `tests/household_test.php` (MySQL) and the household section of `laravel/tests/http-contract.mjs`.
 
+## API tokens (schema version 8)
+
+Each person can make one API token under Settings → My account. `/api-token.php` (session only, refused in Ours)
+returns whether one exists (GET) and creates or revokes it (POST with the CSRF header and `current_password`). The
+token is shown once and only its SHA-256 is stored in `api_tokens`. It stops working when replaced or revoked, when
+the password changes or is reset, and while the account is disabled.
+
+`/api/v1` accepts that token or the server's configured one (`api_token` / `LIFEOS_API_TOKEN`, acting as
+`api_user_id`). The `X-Space: mine|ours` header works as it does in the browser, with membership checked on every
+request, so leaving a household closes Ours to the token at once. Secret notes are never served from Ours.
+
 ## Implementation validation
 
 Validate account/schema changes on a disposable database before production deployment. Automated coverage: `tests/api_test.php` (second account cannot read or change the first account's API resources), `laravel/tests/http-contract.mjs` (account creation, deactivation, password changes, and a route walk as the second account), `tests/migrations_test.php` (legacy-owner migration) and `tests/user_context_test.php` (CLI has no default account). Mail, Kanban attachments and the API bearer token are covered by the HTTP contract only for the routes it walks.

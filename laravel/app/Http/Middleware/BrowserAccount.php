@@ -27,7 +27,7 @@ final class BrowserAccount
             $row = null;
         }
         if (! $row) {
-            if ($request->expectsJson() || in_array($request->path(), ['habittify/api.php', 'state.php', 'credentials.php'], true)) {
+            if ($request->expectsJson() || in_array($request->path(), ['habittify/api.php', 'state.php', 'credentials.php', 'api-token.php'], true)) {
                 return response()->json(['error' => 'Authentication required.'], 401)->header('Cache-Control', 'no-store');
             }
 

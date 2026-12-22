@@ -3,6 +3,7 @@ import AiSettings from './AiSettings.vue'
 import { ref } from 'vue'
 import { useSettings } from './useSettings'
 import SettingsHousehold from './SettingsHousehold.vue'
+import SettingsApiToken from './SettingsApiToken.vue'
 
 const props = defineProps<{ active: boolean; params: Record<string, string> }>()
 const root = ref<HTMLElement>()
@@ -48,6 +49,7 @@ const { hasDraft, t, number, view, sections, travel, theme, preferences, waiting
           <div class="confirmation"><label for="currentPassword">Current password</label><input id="currentPassword" v-model="credentials.currentPassword" type="password" autocomplete="current-password" required><p class="hint">Confirm it is you before changing your sign-in details.</p></div>
           <div class="form-footer"><p class="status" id="message" :class="messages.account?.kind" role="status" aria-live="polite">{{ messages.account?.text }}</p><button class="primary" id="save" type="submit" :disabled="!account.available || account.saving">Save changes</button></div>
         </form><div class="session-row"><div><h3>Current session</h3><p>Sign out on this browser.</p></div><button class="secondary" id="signOut" type="button" :disabled="!account.available || account.signingOut" @click="signOut">Sign out</button></div><p class="status" id="signOutMessage" :class="messages.signOut?.kind" role="status" aria-live="polite">{{ messages.signOut?.text }}</p>
+        <SettingsApiToken :active="active" />
       </section>
       <SettingsHousehold :active="active" />
       <section class="settings-card" id="people" aria-labelledby="peopleTitle" :hidden="!admin"><header class="section-heading"><span class="section-number" aria-hidden="true">05</span><div><h2 id="peopleTitle">Accounts <span class="count" id="accountCount">{{ people.ready ? number(users.length) : '—' }}</span></h2><p>Every account is an administrator with its own private workspace.</p></div><button class="secondary" id="addUser" type="button" :disabled="!people.ready || people.loading || people.retry" @click="openUser()">+ Add account</button></header>

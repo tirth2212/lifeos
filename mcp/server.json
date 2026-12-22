@@ -25,7 +25,7 @@
         },
         {
           "name": "LIFEOS_API_TOKEN",
-          "description": "The dedicated API token configured on your Edi Life OS server",
+          "description": "Your API token from Edi Life OS (Settings, My account), or the server-wide token",
           "isRequired": true,
           "isSecret": true
         },

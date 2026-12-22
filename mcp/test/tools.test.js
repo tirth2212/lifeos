@@ -148,3 +148,32 @@ test('task search and custom fields use the API contract, including Unicode limi
   assert.equal((await executeTool(update, {id:'one',patch:{custom_fields:[]}})).isError,undefined);
   assert.deepEqual(calls[2][2].body,{custom_fields:[]});
 });
+
+test('every tool can work in the shared space, and stays in your own without being asked', async () => {
+  const sent = [];
+  const c = client(async (url, options) => {
+    sent.push({ space: options.headers['X-Space'], url: url.href, body: options.body });
+    return response({ data: {} });
+  });
+  const tools = toolDefinitions(c);
+  const named = name => tools.find(t => t.name === name);
+  for (const [name, args] of [
+    ['lifeos_query', { type: 'goals' }],
+    ['lifeos_create_goal', { title: 'Trip' }],
+    ['lifeos_update_goal', { id: 'g', patch: { title: 'Trip' } }],
+    ['lifeos_create_task', { source: 'goal', goal_id: 'g', title: 'Book' }],
+    ['lifeos_delete_note', { id: 'n' }],
+  ]) {
+    assert.equal((await executeTool(named(name), { ...args, space: 'ours' })).isError, undefined, name);
+    assert.equal(sent.at(-1).space, 'ours', name);
+    assert.doesNotMatch(sent.at(-1).url + sent.at(-1).body, /space|ours/, name);
+    await executeTool(named(name), args);
+    assert.equal(sent.at(-1).space, undefined, name);
+    await executeTool(named(name), { ...args, space: 'mine' });
+    assert.equal(sent.at(-1).space, undefined, name);
+  }
+  const before = sent.length;
+  assert.equal((await executeTool(named('lifeos_query'), { type: 'goals', space: 'household' })).isError, true);
+  assert.equal((await executeTool(named('lifeos_update_goal'), { id: 'g', patch: { space: 'ours' } })).isError, true);
+  assert.equal(sent.length, before, 'An unknown space never reaches the server');
+});
