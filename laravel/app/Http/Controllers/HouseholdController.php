@@ -18,12 +18,17 @@ final class HouseholdController extends BrowserEndpoint
 {
     public function handle(Request $request): Response
     {
-        require_once dirname(__DIR__, 4).'/lib/household.php';
+        require_once dirname(__DIR__, 4).'/lib/household_view.php';
+        require_once dirname(__DIR__, 4).'/lib/api_response.php';
         try {
             $db = $this->database->connection();
             $person = (int) $request->attributes->get('lifeos.account')['id'];
             if ($request->isMethod('GET')) {
-                return $this->reply($this->summary($db, $person) + ['csrf' => $request->session()->token()]);
+                $payload = $request->query('view') === 'us'
+                    ? ['us' => household_us($db, $person, api_today())]
+                    : $this->summary($db, $person);
+
+                return $this->reply($payload + ['csrf' => $request->session()->token()]);
             }
             if (! $request->isMethod('POST')) {
                 return $this->reply(['error' => 'Method not allowed.'], 405, ['Allow' => 'GET, POST']);
@@ -39,6 +44,7 @@ final class HouseholdController extends BrowserEndpoint
                 'create' => $this->created($db, $person),
                 'invite' => $this->invited($db, $person),
                 'leave' => $this->left($db, $person),
+                'share_habit', 'score_sharing', 'score', 'dismiss_departed' => $this->shared($db, $person, $action, $input),
                 default => $this->reply(['error' => 'Invalid household action.'], 400),
             };
         } catch (HouseholdException $error) {
@@ -72,6 +78,30 @@ final class HouseholdController extends BrowserEndpoint
         return $this->reply($this->summary($db, $person));
     }
 
+    /** What the signed-in person lets their partner see. Every value is checked here before it is stored. */
+    private function shared(PDO $db, int $person, string $action, array $input): Response
+    {
+        $flag = $input['shared'] ?? $input['enabled'] ?? null;
+        $number = $input['id'] ?? $input['score'] ?? null;
+        $valid = match ($action) {
+            'share_habit' => is_bool($flag) && is_int($number) && $number > 0,
+            'score_sharing' => is_bool($flag),
+            'score' => is_int($number),
+            default => true,
+        };
+        if (! $valid) {
+            return $this->reply(['error' => 'Invalid household action.'], 400);
+        }
+        match ($action) {
+            'share_habit' => household_share_habit($db, $person, $number, $flag),
+            'score_sharing' => household_set_score_sharing($db, $person, $flag),
+            'score' => household_publish_score($db, $person, $number, api_today()),
+            'dismiss_departed' => household_dismiss_departed($db, $person),
+        };
+
+        return $this->reply($this->summary($db, $person));
+    }
+
     /** Never exposes the hidden household account id: the server resolves the space itself. */
     private function summary(PDO $db, int $person): array
     {
@@ -84,9 +114,17 @@ final class HouseholdController extends BrowserEndpoint
         $query->execute($household['member_ids']);
         $names = array_column($query->fetchAll(), 'username', 'id');
 
-        return ['household' => ['members' => array_map(
-            fn (int $id) => ['username' => $names[$id] ?? '', 'is_you' => $id === $person],
-            $household['member_ids']
-        )]];
+        $context = household_context($db, $person);
+
+        return ['household' => [
+            'members' => array_map(
+                fn (int $id) => ['username' => $names[$id] ?? '', 'is_you' => $id === $person],
+                $household['member_ids']
+            ),
+            // Goals are marked shared inside the person's own document with this key; it rotates on leave.
+            'share_key' => $context['share_key'] ?? '',
+            'shared_habits' => household_shared_habits($db, $person),
+            'share_score' => $context['members'][$person]['shares'] ?? false,
+        ]];
     }
 }

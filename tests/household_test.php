@@ -33,13 +33,13 @@ function person(PDO $db, string $username): int {
 try {
     $db = new PDO('mysql:host=127.0.0.1;port=' . $port . ';dbname=' . $name, 'root', $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     life_os_migrate($db);
-    check(LIFE_OS_SCHEMA_VERSION === 6 && life_os_schema_version($db) === 6, 'Schema is at version 6');
+    check(life_os_schema_version($db) === LIFE_OS_SCHEMA_VERSION && LIFE_OS_SCHEMA_VERSION >= 6, 'Schema includes the household version');
     check(life_os_migrate($db) === 0, 'Version 6 migration is not re-applied');
     check($db->query("SELECT kind FROM app_users WHERE id = 1")->fetchColumn() === 'user', 'Existing accounts keep kind user');
     foreach (['households', 'household_members', 'household_invites'] as $table)
         check((int) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '$table'")->fetchColumn() === 1, "$table exists");
-    $db->exec('DELETE FROM schema_migrations WHERE version = 6');
-    check(life_os_migrate($db) === 1, 'A partly applied version 6 can be resumed');
+    $db->exec('DELETE FROM schema_migrations WHERE version >= 6');
+    check(life_os_migrate($db) === LIFE_OS_SCHEMA_VERSION - 5, 'A partly applied version 6 and later can be resumed');
 
     $now = 1_800_000_000;
     $ana = 1; $ben = person($db, 'ben'); $cy = person($db, 'cy');

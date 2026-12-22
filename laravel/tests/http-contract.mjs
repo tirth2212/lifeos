@@ -349,6 +349,23 @@ for (const path of ['/mail.php?view=settings', '/credentials.php', '/users.php',
 }
 for (const forged of ['5', 'OURS', 'household', 'ours;', 'ours,mine']) await request('/state.php', {...auth, space:forged, want:403});
 await request('/state.php', {session:'other', csrf:second.csrf, ...ours, want:403});
+// The Us view and what a person chooses to show there.
+const act = (who, body, want = 200) => request('/household.php', {...who, method:'POST', body, want});
+const shareKey = (await request('/household.php', auth)).data.household.share_key;
+assert.match(shareKey, /^[0-9a-f]{32}$/);
+await act(partnerAuth, {action:'score_sharing', enabled:'yes'}, 400);
+await act(partnerAuth, {action:'share_habit', id:'1', shared:true}, 400);
+await act(partnerAuth, {action:'share_habit', id:999999, shared:true}, 404);
+await act(partnerAuth, {action:'score', score:101}, 400);
+assert.equal((await act(partnerAuth, {action:'score_sharing', enabled:true})).data.household.share_score, true);
+await act(partnerAuth, {action:'score', score:64});
+const us = (await request('/household.php?view=us', auth)).data.us;
+assert.equal(us.state, 'together');
+assert.equal(us.partner, 'partner-fixture');
+assert(us.list.some(item => item.title === 'ours task'));
+assert.equal(us.scores.find(item => item.username === 'partner-fixture').score, 64);
+assert.equal((await request('/household.php?view=us', {session:'other'})).data.us.state, 'none');
+
 const crowded = (await request('/household.php', {...auth, method:'POST', body:{action:'invite'}, want:201})).data.link;
 const crowdedToken = (await request(crowded, {session:'other', json:false})).text.match(/name="_token" value="([^"]+)"/)?.[1];
 await request(crowded, {session:'other', method:'POST', json:false, want:409, body:new URLSearchParams({_token:crowdedToken})});
@@ -357,6 +374,12 @@ assert.equal((await request('/household.php', {...partnerAuth, method:'POST', bo
 await request('/state.php', {...partnerAuth, ...ours, want:403});
 assert.equal((await request('/state.php', {...auth, ...ours})).data.data.edi_todos_v1, sharedTodos);
 await request('/household.php', {...partnerAuth, method:'POST', body:{action:'leave'}, want:409});
+const alone = (await request('/household.php?view=us', auth)).data.us;
+assert.equal(alone.state, 'solo');
+assert.equal(alone.departed, 'partner-fixture');
+assert.notEqual((await request('/household.php', auth)).data.household.share_key, shareKey);
+await act(auth, {action:'dismiss_departed'});
+assert.equal((await request('/household.php?view=us', auth)).data.us.departed, null);
 
 const attachment = await request('/attachments.php?id='+id, {...auth, json:false});
 assert.equal(attachment.text,'attachment fixture');

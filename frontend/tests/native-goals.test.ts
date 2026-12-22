@@ -178,3 +178,23 @@ test('SMART wizard keeps independent targets and computes aggregate progress acr
   expect(goal.measures.map(({target,current}:{target:number,current:number}) => [target,current])).toEqual([[20,10],[5,5]])
   await when(() => find(`[data-id="${goal.id}"] .goal-card-pct`)?.textContent === '75%')
 })
+
+test('shares a goal with a partner and keeps it shared through an edit', async () => {
+  const api = setup()
+  const habits = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/household.php'
+    ? { ok: true, json: async () => ({ household: { members: [{ username: 'Alex', is_you: true }, { username: 'Sam', is_you: false }], share_key: 'key-1', shared_habits: [] }, csrf: 'fixture' }) }
+    : habits(url)))
+  api.active.value = false
+  await api.settle()
+  api.active.value = true
+  await api.when(() => api.find('.goal-card[data-id="remote"]'))
+  api.click('.goal-card[data-id="remote"]')
+  await api.when(() => api.find('#detailModal .share-chip'))
+  expect(api.find('#detailModal .share-chip').textContent).toContain('Just me')
+  api.click('#detailModal .share-chip')
+  await api.when(() => api.read().goals[0].sharedKey === 'key-1')
+  expect(api.find('#detailModal .share-chip').textContent).toContain('Shared with Sam')
+  api.click('#detailModal .share-chip')
+  await api.when(() => !('sharedKey' in api.read().goals[0]))
+})

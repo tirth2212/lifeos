@@ -8,6 +8,7 @@ import DashboardGreeting from './DashboardGreeting.vue'
 import WorkspaceTimeLog from './WorkspaceTimeLog.vue'
 import WorkspaceDue from './WorkspaceDue.vue'
 import DashboardMetrics from './dashboard/DashboardMetrics.vue'
+import UsOverview from './UsOverview.vue'
 import DashboardWeather from './DashboardWeather.vue'
 import DashboardMail from './DashboardMail.vue'
 import { focusColors } from './focus-colors'
@@ -53,6 +54,7 @@ onBeforeUnmount(()=>{sceneLife.abort();window.clearInterval(sceneTimer)})
     <template #workspace-nav><WorkspaceNav :page="route.name as RouteName" :timer="timer"><span id="vue-due-nav" style="display:contents"/><span id="vue-log-nav" style="display:contents"/></WorkspaceNav></template>
     <template #dashboard-greeting><DashboardGreeting /></template>
     <template #dashboard-weather><DashboardWeather :active="route.name==='dashboard'" /></template>
+    <template #overview-us><UsOverview :active="route.name==='dashboard'" /></template>
     <template #overview-planner><div id="vue-due-banner" style="display:contents"/><OverviewPlanner :active="route.name==='dashboard'" /></template>
     <template #dashboard-metrics>
       <DashboardMetrics :active="route.name==='dashboard'"><template #time-log><div id="vue-log-overview" style="display:contents"/></template></DashboardMetrics>

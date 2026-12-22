@@ -45,7 +45,7 @@ function household_create(PDO $db, int $userId, ?int $now = null): array
         $db->prepare("INSERT INTO app_users (username, password_hash, role, active, kind) VALUES (?, ?, 'user', 0, 'household')")
             ->execute(['household-' . bin2hex(random_bytes(8)), password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT)]);
         $space = (int) $db->lastInsertId();
-        $db->prepare('INSERT INTO households (space_user_id, created_by, created_at) VALUES (?, ?, ?)')->execute([$space, $userId, $now]);
+        $db->prepare('INSERT INTO households (space_user_id, created_by, created_at, share_key) VALUES (?, ?, ?, ?)')->execute([$space, $userId, $now, household_new_share_key()]);
         $household = (int) $db->lastInsertId();
         $db->prepare('INSERT INTO household_members (user_id, household_id, joined_at) VALUES (?, ?, ?)')->execute([$userId, $household, $now]);
     });
@@ -126,15 +126,27 @@ function household_take_seat(PDO $db, string $token, int $userId, int $now): voi
     if ((int) $count->fetchColumn() >= HOUSEHOLD_MAX_MEMBERS) throw new HouseholdException(409, 'This household is full.');
     $db->prepare('INSERT INTO household_members (user_id, household_id, joined_at) VALUES (?, ?, ?)')->execute([$userId, $row['household_id'], $now]);
     $db->prepare('UPDATE household_invites SET used_at = ?, used_by = ? WHERE id = ?')->execute([$now, $userId, $row['id']]);
+    $db->prepare('UPDATE households SET departed = NULL WHERE id = ?')->execute([$row['household_id']]);
+}
+
+function household_new_share_key(): string
+{
+    return bin2hex(random_bytes(16));
 }
 
 /** Leaving cuts access. Shared rows stay with the household; no data moves or is deleted. */
 function household_leave(PDO $db, int $userId): void
 {
     household_transaction($db, function () use ($db, $userId): void {
-        $left = $db->prepare('DELETE FROM household_members WHERE user_id = ?');
-        $left->execute([$userId]);
-        if ($left->rowCount() !== 1) throw new HouseholdException(409, 'You are not in a household.');
+        $mine = $db->prepare('SELECT m.household_id, u.username FROM household_members m JOIN app_users u ON u.id = m.user_id WHERE m.user_id = ? FOR UPDATE');
+        $mine->execute([$userId]);
+        $membership = $mine->fetch() ?: throw new HouseholdException(409, 'You are not in a household.');
+        $db->prepare('DELETE FROM household_members WHERE user_id = ?')->execute([$userId]);
+        // A new key turns everything either person shared back to "Just me" before anyone else can join.
+        $db->prepare('UPDATE households SET share_key = ?, departed = ? WHERE id = ?')
+            ->execute([household_new_share_key(), $membership['username'], $membership['household_id']]);
+        $db->prepare('UPDATE household_members SET share_score = 0, score = NULL, score_date = NULL WHERE household_id = ?')
+            ->execute([$membership['household_id']]);
         // Links this person handed out must not let someone in after they have gone.
         $db->prepare('DELETE FROM household_invites WHERE created_by = ? AND used_at IS NULL')->execute([$userId]);
     });
