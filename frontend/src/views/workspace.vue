@@ -12,6 +12,7 @@ const t=(key:string)=>i18n?.t(key)??key
     <header class="dash-topbar" aria-labelledby="dashboard-heading">
 <slot name="dashboard-greeting" /><slot name="dashboard-weather" />    </header>
 
+<slot name="overview-us" />
 <slot name="overview-planner" /><slot name="dashboard-metrics" />
 <slot name="dashboard-tail"/>
 

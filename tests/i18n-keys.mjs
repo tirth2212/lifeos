@@ -52,6 +52,8 @@ export const EXTRA_KEYS = [
   'You are not in a household.', 'An active account is required.',
   // Shown by space.js, which runs before the Vue app.
   'Could not download the file. Try again.',
+  // Household sharing errors the server can return.
+  'Invite your partner before sharing.', 'Habit not found.', 'Invalid score.',
 ];
 
 function files(directory, pattern) {

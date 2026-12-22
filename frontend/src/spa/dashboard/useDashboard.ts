@@ -70,6 +70,8 @@ export function useDashboard(active:Ref<boolean>) {
     if (!active.value || signal.aborted || serial!==token || day!==dayNow()) return
     currentHabit=habit;currentGoalContext=goalContext;habitDay=day
     paint()
+    // Only a complete score (habits included) is offered to the Us view.
+    if(habit)window.dispatchEvent(new CustomEvent('lifeos-score',{detail:metrics.value.score}))
   }
   function queueRefresh() {
     if (!active.value) return

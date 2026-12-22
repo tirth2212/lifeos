@@ -3,8 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import css from '../../../public_html/habittify/static/style.css?raw'
 import { toISODate, jalaliFromDate, normalizeMonth, getMonthDays } from '../../../public_html/habittify/static/calendar-math.mjs'
 
+import ShareChip from './ShareChip.vue'
+import { useSharing } from './useSharing'
 const props = defineProps({ active: Boolean })
 const life = new AbortController()
+const { state: sharing, load: loadSharing, shareHabit } = useSharing()
+watch(() => props.active, active => { if (active) void loadSharing() })
 const i18n = window.lifeOsI18n
 const { t, number } = i18n
 const plain = value => number(value, { useGrouping: false })
@@ -335,10 +339,15 @@ onBeforeUnmount(() => { life.abort(); clearTimeout(toastTimer) })
         </section>
         <section class="panel library-panel">
           <div class="section-title"><div><h2>{{ t('Your habits') }}</h2><p id="habitCount" class="small-note">{{ t('{count} active',{count:number(habits.length)}) }}</p></div><span class="small-note">{{ t('Edit with ⋯') }}</span></div>
+          <p v-if="sharing.failed" class="small-note" role="alert">{{ t("Couldn't share. Retry") }}</p>
           <div id="habitList" class="habit-list">
             <div v-if="!habits.length" class="empty-state">{{ t('No habits yet. Add your first habit above.') }}</div>
             <article v-for="habit in habits" :key="habit.id" class="habit-item">
-              <div class="habit-name">{{ habit.name }}</div>
+              <div class="habit-main">
+                <div class="habit-name">{{ habit.name }}</div>
+                <ShareChip v-if="sharing.partner" :shared="sharing.sharedHabits.includes(Number(habit.id))" :partner="sharing.partner" :disabled="sharing.busy"
+                  @toggle="shareHabit(Number(habit.id), !sharing.sharedHabits.includes(Number(habit.id)))" />
+              </div>
               <button type="button" class="icon-btn habit-edit" :data-edit="habit.id" :title="t('Edit habit')" :aria-label="t('Edit {name}',{name:habit.name})" @click="startEdit(habit)">⋯</button>
             </article>
           </div>

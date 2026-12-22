@@ -4,6 +4,8 @@ import { loadClassicScript } from './classic'
 import GoalTaskList from './GoalTaskList.vue'
 import css from '../../../public_html/goals/assets/styles/style.css?raw'
 
+import ShareChip from './ShareChip.vue'
+import { useSharing } from './useSharing'
 const props = defineProps({ active:Boolean, params:Object })
 const life = new AbortController()
 const storage = window.appStorage, i18n = window.lifeOsI18n
@@ -256,6 +258,8 @@ function saveWizard() {
     priority:f.gPriority,deadline:f.gDeadline || null,startDate:f.gStart || null,notes:prior?.notes || '',status:prior?.status || 'active',
     createdAt:prior?.createdAt || Date.now(),updatedAt:Date.now(),
     tasks:tasks.filter(task => task.title.trim()).map(task => ({...task,title:task.title.trim()})),
+    // Editing a goal keeps who can see it.
+    ...(prior?.sharedKey ? {sharedKey:prior.sharedKey} : {}),
   }
   if (prior) goals.value = goals.value.map(g => String(g.id) === id ? goal : g)
   else goals.value.push(goal)
@@ -323,6 +327,14 @@ function changeGoal(fn) {
   fn(g)
   g.updatedAt = Date.now()
   saveGoals()
+}
+const { state: sharing, load: loadSharing } = useSharing()
+watch(() => props.active, active => { if (active) void loadSharing() })
+function toggleShared() {
+  changeGoal(goal => {
+    if (goal.sharedKey === sharing.shareKey) delete goal.sharedKey
+    else goal.sharedKey = sharing.shareKey
+  })
 }
 function addDetailTask() {
   const title = detailTaskTitle.value.trim()
@@ -539,6 +551,9 @@ onBeforeUnmount(() => {
         <div class="detail-header">
           <div><div id="detailCategory" class="eyebrow" data-i18n-skip>{{ detail.category || tr('Uncategorized') }}</div><h3 id="detailTitle" data-i18n-skip>{{ detail.title }}</h3></div>
           <button id="closeDetail" type="button" class="icon-btn modal-close" :title="tr('Close')" :aria-label="tr('Close')" @click="closeDetail">×</button>
+        </div>
+        <div v-if="sharing.partner" class="goal-share">
+          <ShareChip :shared="detail.sharedKey === sharing.shareKey" :partner="sharing.partner" :disabled="stale" @toggle="toggleShared" />
         </div>
         <div id="detailMeta" class="detail-meta">
           <span><strong>{{ tr(statusOf(detail)) }}</strong></span>
