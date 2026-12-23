@@ -15,6 +15,8 @@ const ATTRIBUTE = /\b(?:placeholder|title|aria-label|alt)="([^"<>]*?)"/g;
 
 // Strings passed to t() as variables rather than literals.
 export const EXTRA_KEYS = [
+  // Dashboard score part labels reach t() through a variable.
+  'Habits · past 7 days',
   'Save conflict. Your edits are still here.', 'Save failed. Select to retry.',
   // Copy to Ours: outcomes and server reasons.
   'Copied to Ours', "Couldn't copy. Retry", 'This is already in Ours.', 'Secret notes stay private. Turn off secret mode to copy it.',

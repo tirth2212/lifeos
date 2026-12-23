@@ -58,7 +58,7 @@ const goals=computed(()=>m.value.goalRows.map(g=>({...g,chip:due(g.days),
 const insights=computed(()=>insightRows(m.value,t,number,digits))
 const diff=computed(()=>m.value.score-m.value.prevScore)
 const focusPartHint="Today's focus time toward a 90-minute daily target"
-const parts=[['focus','Focus today'],['habits','Habits'],['goals','Goals'],['work','Work']]
+const parts=[['focus','Focus today'],['habits','Habits · past 7 days'],['goals','Goals'],['work','Work']]
 </script>
 <template>
   <section class="dash-score" :aria-label="t('Productivity score')">

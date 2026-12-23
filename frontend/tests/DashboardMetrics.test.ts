@@ -41,6 +41,8 @@ describe('Vue dashboard metrics',()=>{
     component=app
     await vi.waitFor(()=>expect(app.get('#m-habits').text()).toBe('1'))
     expect(app.get('#m-focus').text()).toBe('25')
+    // The Habits part averages the seven days before today, unlike its neighbours; the label must say so.
+    expect(app.findAll('.score-part small').map(label=>label.text())).toEqual(['Focus today','Habits · past 7 days','Goals','Work'])
     expect(app.get('#goal-list').text()).toContain('<img> Goal')
     expect(app.find('#goal-list img').exists()).toBe(false)
     expect(app.get('#fin-body .fin-balance').text()).toContain('-30')
